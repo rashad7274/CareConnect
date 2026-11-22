@@ -11,6 +11,7 @@ from datetime import timedelta
 from flask import Flask, jsonify
 
 import auth
+import patients
 import users
 from db import DATABASE_PATH, close_db, get_db
 
@@ -32,6 +33,7 @@ def create_app(config=None):
     app.teardown_appcontext(close_db)
     app.register_blueprint(auth.bp)
     app.register_blueprint(users.bp)
+    app.register_blueprint(patients.bp)
 
     @app.route("/")
     def index():

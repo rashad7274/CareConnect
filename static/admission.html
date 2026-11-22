@@ -242,6 +242,86 @@ h2 {
   min-width: 150px;
 }
 
+.btn-secondary {
+  background: #64748b;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-control:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.form-actions .btn {
+  flex: 1;
+}
+
+.form-hint {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+/* Messages */
+.message {
+  display: none;
+  padding: 10px 12px;
+  border-radius: 5px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.message.success {
+  display: block;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.message.error {
+  display: block;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Selected patient details */
+.patient-info {
+  margin-top: 24px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.patient-info strong {
+  color: #14365a;
+}
+
+.transfer-box {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.transfer-box .form-group {
+  margin: 0;
+  flex: 1;
+  min-width: 140px;
+}
+
 /* Responsive layout */
 @media (max-width: 1050px) {
   .main-layout {
@@ -311,14 +391,18 @@ h2 {
 
   <h2>Patient Admission and Bed Board</h2>
 
+  <div id="pageMessage" class="message" role="status" aria-live="polite"></div>
+
   <div class="main-layout">
 
-    <!-- LEFT: ADMISSION FORM -->
+    <!-- LEFT: ADMISSION / EDIT FORM -->
     <section class="panel">
 
-      <h3>Admit patient</h3>
+      <h3 id="formTitle">Admit patient</h3>
 
-      <form id="admissionForm" onsubmit="admitPatient(event)">
+      <div id="formMessage" class="message" role="alert"></div>
+
+      <form id="admissionForm" onsubmit="savePatient(event)" novalidate>
 
         <div class="form-group">
           <label for="patientName">Full name</label>
@@ -326,7 +410,8 @@ h2 {
             type="text"
             id="patientName"
             class="form-control"
-            value="Rahim Uddin"
+            maxlength="100"
+            placeholder="e.g. Rahim Uddin"
             required
           >
         </div>
@@ -339,7 +424,6 @@ h2 {
               type="number"
               id="age"
               class="form-control"
-              value="54"
               min="0"
               max="130"
               required
@@ -372,15 +456,12 @@ h2 {
             class="form-control"
             required
           ></select>
+          <p class="form-hint" id="bedHint"></p>
         </div>
 
         <div class="form-group">
           <label for="doctor">Attending doctor</label>
-          <select id="doctor" class="form-control">
-            <option>Dr. Anwar Rahman</option>
-            <option>Dr. Farhana Islam</option>
-            <option>Dr. Imran Hossain</option>
-          </select>
+          <select id="doctor" class="form-control" required></select>
         </div>
 
         <div class="form-group">
@@ -389,17 +470,21 @@ h2 {
             type="text"
             id="diagnosis"
             class="form-control"
-            value="Suspected pneumonia"
+            maxlength="200"
+            placeholder="e.g. Suspected pneumonia"
             required
           >
         </div>
 
-        <button
-          type="submit"
-          class="btn btn-primary admit-btn"
-        >
-          Admit patient
-        </button>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="cancelEditBtn"
+                  onclick="cancelEdit()" hidden>
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" id="saveBtn">
+            Admit patient
+          </button>
+        </div>
 
       </form>
     </section>
@@ -421,17 +506,41 @@ h2 {
         </span>
       </div>
 
+      <div class="patient-info" id="patientInfo" hidden></div>
+
+      <div class="transfer-box" id="transferBox" hidden>
+        <div class="form-group">
+          <label for="transferBed">Move to free bed</label>
+          <select id="transferBed" class="form-control"></select>
+        </div>
+        <button class="btn btn-transfer" onclick="confirmTransfer()">Confirm transfer</button>
+        <button class="btn btn-secondary" onclick="hideTransfer()">Cancel</button>
+      </div>
+
       <div class="board-actions">
         <button
+          class="btn btn-primary"
+          id="editBtn"
+          onclick="startEdit()"
+          disabled
+        >
+          Edit details
+        </button>
+
+        <button
           class="btn btn-transfer"
-          onclick="transferPatient()"
+          id="transferBtn"
+          onclick="showTransfer()"
+          disabled
         >
           Transfer
         </button>
 
         <button
           class="btn btn-discharge"
+          id="dischargeBtn"
           onclick="dischargePatient()"
+          disabled
         >
           Discharge
         </button>
@@ -444,93 +553,77 @@ h2 {
 
 <script src="js/auth.js"></script>
 <script>
-/* Initial demo data */
-const initialBeds = [
-  { id: "B01", patient: "A. Mia" },
-  { id: "B02", patient: null },
-  { id: "B03", patient: "K. Das" },
-  { id: "B04", patient: null },
-  { id: "B05", patient: null },
-  { id: "B06", patient: "N. Begum" },
-  { id: "B07", patient: null },
-  { id: "B08", patient: "S. Ali" },
-  { id: "B09", patient: null },
-  { id: "B10", patient: null },
-  { id: "B11", patient: "R. Khan" },
-  { id: "B12", patient: null },
-  { id: "B13", patient: "T. Roy" },
-  { id: "B14", patient: null },
-  { id: "B15", patient: "M. Haque" },
-  { id: "B16", patient: null },
-  { id: "B17", patient: null },
-  { id: "B18", patient: "J. Sen" },
-  { id: "B19", patient: null },
-  { id: "B20", patient: null }
-];
+// UC-03 / UC-04: admission and bed board. Data comes from the Flask API;
+// the server checks every rule again (free bed, correct ward, active doctor).
 
-function makeBeds(source) {
-  return source.map(bed => ({ ...bed }));
+let beds = [];            // bed board for the chosen department
+let doctors = [];         // active doctors of the chosen department
+let selectedBedId = null; // bed clicked on the board
+let selectedPatient = null;
+let editingPatientId = null;
+
+const $ = id => document.getElementById(id);
+
+function showMessage(boxId, text, type) {
+  const box = $(boxId);
+  box.textContent = text;
+  box.className = "message " + (text ? type : "");
 }
 
-let medicineBeds;
-let surgeryBeds;
-
-try {
-  medicineBeds = JSON.parse(
-    localStorage.getItem("careconnect_medicineBeds")
-  ) || makeBeds(initialBeds);
-
-  surgeryBeds = JSON.parse(
-    localStorage.getItem("careconnect_surgeryBeds")
-  ) || Array.from({ length: 20 }, (_, i) => ({
-    id: "S" + String(i + 1).padStart(2, "0"),
-    patient: null
-  }));
-} catch (error) {
-  medicineBeds = makeBeds(initialBeds);
-  surgeryBeds = Array.from({ length: 20 }, (_, i) => ({
-    id: "S" + String(i + 1).padStart(2, "0"),
-    patient: null
-  }));
+function formatTime(iso) {
+  return iso ? new Date(iso).toLocaleString() : "—";
 }
 
-let selectedBed = null;
-
-function currentBeds() {
-  const department = document.getElementById("department").value;
-
-  return department === "Medicine" ? medicineBeds : surgeryBeds;
+function department() {
+  return $("department").value;
 }
 
-function saveBeds() {
-  localStorage.setItem(
-    "careconnect_medicineBeds",
-    JSON.stringify(medicineBeds)
-  );
-
-  localStorage.setItem(
-    "careconnect_surgeryBeds",
-    JSON.stringify(surgeryBeds)
-  );
+// Clear the form but stay on the same ward.
+function resetForm() {
+  const dept = department();
+  $("admissionForm").reset();
+  $("department").value = dept;
 }
 
-/* Show bed board */
+/* ---------- READ ---------- */
+
+async function loadBoard() {
+  const dept = department();
+  try {
+    const [bedData, doctorData] = await Promise.all([
+      CareConnect.api("/api/beds?department=" + encodeURIComponent(dept)),
+      CareConnect.api("/api/doctors?department=" + encodeURIComponent(dept))
+    ]);
+    beds = bedData.beds;
+    doctors = doctorData.doctors;
+  } catch (error) {
+    showMessage("pageMessage", "Could not load the bed board: " + error.message, "error");
+    return;
+  }
+
+  $("boardTitle").textContent = "Bed board: " + dept + " ward";
+  displayBeds();
+  updateBedOptions();
+  updateDoctorOptions();
+
+  // Keep the selection if that bed still has a patient after reloading.
+  const bed = beds.find(item => item.id === selectedBedId);
+  if (bed && bed.patient_id) {
+    await selectBed(bed.id);
+  } else {
+    clearSelection();
+  }
+}
+
 function displayBeds() {
-  const grid = document.getElementById("bedGrid");
-  const beds = currentBeds();
+  const grid = $("bedGrid");
+  grid.replaceChildren();
 
-  grid.innerHTML = "";
-
-  beds.forEach(function(bed) {
-    const bedButton = document.createElement("button");
-    bedButton.type = "button";
-
-    bedButton.className =
-      "bed " + (bed.patient ? "occupied" : "free");
-
-    if (selectedBed === bed.id) {
-      bedButton.classList.add("selected");
-    }
+  beds.forEach(bed => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "bed " + (bed.patient_id ? "occupied" : "free");
+    if (bed.id === selectedBedId) button.classList.add("selected");
 
     const number = document.createElement("div");
     number.className = "bed-number";
@@ -538,211 +631,258 @@ function displayBeds() {
 
     const patient = document.createElement("div");
     patient.className = "bed-patient";
-    patient.textContent = bed.patient || "Free";
+    patient.textContent = bed.patient_name || "Free";
 
-    bedButton.appendChild(number);
-    bedButton.appendChild(patient);
-
-    bedButton.onclick = function() {
-      selectedBed = bed.id;
-
-      if (!bed.patient) {
-        document.getElementById("bedSelect").value = bed.id;
-      }
-
-      displayBeds();
-    };
-
-    grid.appendChild(bedButton);
+    button.append(number, patient);
+    button.addEventListener("click", () => selectBed(bed.id));
+    grid.appendChild(button);
   });
 }
 
-/* Update free-bed dropdown */
 function updateBedOptions() {
-  const select = document.getElementById("bedSelect");
-  const previousValue = select.value;
-  const beds = currentBeds();
+  const select = $("bedSelect");
+  const previous = select.value;
+  const free = beds.filter(bed => !bed.patient_id);
 
-  select.innerHTML = "";
+  select.replaceChildren(...free.map(bed => new Option(bed.id + " (free)", bed.id)));
+  if (!free.length) select.appendChild(new Option("No free beds", ""));
+  if (free.some(bed => bed.id === previous)) select.value = previous;
 
-  beds.forEach(function(bed) {
-    if (!bed.patient) {
-      const option = document.createElement("option");
-
-      option.value = bed.id;
-      option.textContent = bed.id + " (free)";
-
-      select.appendChild(option);
-    }
-  });
-
-  if ([...select.options].some(
-    option => option.value === previousValue
-  )) {
-    select.value = previousValue;
-  } else if ([...select.options].some(
-    option => option.value === "B12"
-  )) {
-    select.value = "B12";
-  }
-
-  if (!select.options.length) {
-    const option = document.createElement("option");
-    option.textContent = "No free beds";
-    option.value = "";
-    select.appendChild(option);
-  }
+  $("bedHint").textContent = free.length + " of " + beds.length + " beds free";
 }
 
-/* Admit patient */
-function admitPatient(event) {
-  event.preventDefault();
+function updateDoctorOptions(selectedId) {
+  const select = $("doctor");
+  select.replaceChildren(...doctors.map(doctor =>
+    new Option(doctor.full_name + " (Rank " + doctor.rank + ")", doctor.id)
+  ));
+  if (!doctors.length) select.appendChild(new Option("No active doctors in this ward", ""));
+  if (selectedId) select.value = String(selectedId);
+}
 
-  const name = document.getElementById("patientName")
-    .value.trim();
-
-  const bedId = document.getElementById("bedSelect").value;
-
-  const beds = currentBeds();
+async function selectBed(bedId) {
   const bed = beds.find(item => item.id === bedId);
+  if (!bed) return;
 
-  if (!name || !bedId || !bed) {
-    alert("Please enter patient information and select a bed.");
-    return;
-  }
+  // Clicking a different bed while editing cancels the edit.
+  if (editingPatientId !== null && bed.patient_id !== editingPatientId) endEditMode();
 
-  if (bed.patient) {
-    alert("This bed is already occupied.");
-    return;
-  }
-
-  bed.patient = name;
-
-  saveBeds();
-
-  selectedBed = bed.id;
-
+  selectedBedId = bedId;
+  hideTransfer();
   displayBeds();
-  updateBedOptions();
 
-  alert(name + " admitted successfully to bed " + bed.id);
+  if (!bed.patient_id) {
+    // A free bed: use it in the admission form.
+    selectedPatient = null;
+    if (editingPatientId === null) $("bedSelect").value = bed.id;
+    showSelectedPatient();
+    return;
+  }
 
-  document.getElementById("admissionForm").reset();
-
-  updateDepartment();
+  try {
+    const data = await CareConnect.api("/api/patients/" + bed.patient_id);
+    selectedPatient = data.patient;
+  } catch (error) {
+    selectedPatient = null;
+    showMessage("pageMessage", error.message, "error");
+  }
+  showSelectedPatient();
 }
 
-/* Discharge patient */
-function dischargePatient() {
-  if (!selectedBed) {
-    alert("Please select an occupied bed first.");
-    return;
-  }
+function showSelectedPatient() {
+  const info = $("patientInfo");
+  const hasPatient = Boolean(selectedPatient);
 
-  const beds = currentBeds();
-  const bed = beds.find(item => item.id === selectedBed);
+  $("editBtn").disabled = !hasPatient;
+  $("transferBtn").disabled = !hasPatient;
+  $("dischargeBtn").disabled = !hasPatient;
+  info.hidden = !hasPatient;
+  if (!hasPatient) return;
 
-  if (!bed || !bed.patient) {
-    alert("Please select an occupied bed.");
-    return;
-  }
-
-  const confirmed = confirm(
-    "Discharge " + bed.patient + " from " + bed.id + "?"
-  );
-
-  if (!confirmed) return;
-
-  const patientName = bed.patient;
-
-  bed.patient = null;
-  selectedBed = null;
-
-  saveBeds();
-  displayBeds();
-  updateBedOptions();
-
-  alert(patientName + " discharged successfully.");
+  const p = selectedPatient;
+  const rows = [
+    ["Patient", p.full_name + ", " + p.age + ", " + p.gender],
+    ["Bed", p.bed_id + " (" + p.department + ")"],
+    ["Diagnosis", p.diagnosis],
+    ["Attending doctor", p.attending_doctor],
+    ["Admitted", formatTime(p.admitted_at)]
+  ];
+  info.replaceChildren(...rows.map(([label, value]) => {
+    const line = document.createElement("div");
+    const strong = document.createElement("strong");
+    strong.textContent = label + ": ";
+    line.append(strong, document.createTextNode(value));
+    return line;
+  }));
 }
 
-/* Transfer patient */
-function transferPatient() {
-  if (!selectedBed) {
-    alert("Please select an occupied bed first.");
-    return;
-  }
-
-  const beds = currentBeds();
-  const source = beds.find(item => item.id === selectedBed);
-
-  if (!source || !source.patient) {
-    alert("Please select an occupied bed.");
-    return;
-  }
-
-  const freeBeds = beds.filter(bed => !bed.patient);
-
-  if (freeBeds.length === 0) {
-    alert("No free beds available for transfer.");
-    return;
-  }
-
-  const available = freeBeds.map(bed => bed.id).join(", ");
-
-  const newBedId = prompt(
-    "Transfer " + source.patient +
-    " to which bed?\nAvailable: " + available
-  );
-
-  if (newBedId === null) return;
-
-  const destination = beds.find(
-    bed => bed.id === newBedId.trim().toUpperCase()
-  );
-
-  if (!destination || destination.patient) {
-    alert("Invalid bed or bed already occupied.");
-    return;
-  }
-
-  destination.patient = source.patient;
-  source.patient = null;
-
-  selectedBed = destination.id;
-
-  saveBeds();
+function clearSelection() {
+  selectedBedId = null;
+  selectedPatient = null;
+  hideTransfer();
   displayBeds();
-  updateBedOptions();
-
-  alert("Patient transferred to " + destination.id);
+  showSelectedPatient();
 }
 
-/* Department changes */
-function updateDepartment() {
-  const department = document.getElementById("department").value;
+/* ---------- CREATE / UPDATE details ---------- */
 
-  document.getElementById("boardTitle").textContent =
-    "Bed board: " + department + " ward";
-
-  selectedBed = null;
-
-  if (department === "Surgery") {
-    document.getElementById("doctor").value =
-      "Dr. Imran Hossain";
-  } else {
-    document.getElementById("doctor").value =
-      "Dr. Anwar Rahman";
-  }
-
-  displayBeds();
-  updateBedOptions();
+function collectForm() {
+  return {
+    full_name: $("patientName").value.trim(),
+    age: $("age").value === "" ? null : Number($("age").value),
+    gender: $("gender").value,
+    department: department(),
+    bed_id: $("bedSelect").value,
+    attending_doctor_id: $("doctor").value === "" ? null : Number($("doctor").value),
+    diagnosis: $("diagnosis").value.trim()
+  };
 }
 
-document.getElementById("department")
-  .addEventListener("change", updateDepartment);
+// Quick checks in the browser; the server checks the same rules.
+function validateForm(data) {
+  if (!data.full_name) return "Please enter the patient's full name.";
+  if (!Number.isInteger(data.age) || data.age < 0 || data.age > 130) {
+    return "Age must be a whole number between 0 and 130.";
+  }
+  if (editingPatientId === null && !data.bed_id) return "Please choose a free bed.";
+  if (!data.attending_doctor_id) return "Please choose an attending doctor.";
+  if (!data.diagnosis) return "Please enter a diagnosis.";
+  return "";
+}
 
-/* Load initial board */
-updateDepartment();
+async function savePatient(event) {
+  event.preventDefault();
+  showMessage("formMessage", "", "");
+
+  const data = collectForm();
+  const problem = validateForm(data);
+  if (problem) {
+    showMessage("formMessage", problem, "error");
+    return;
+  }
+
+  const saveBtn = $("saveBtn");
+  saveBtn.disabled = true;
+
+  try {
+    if (editingPatientId === null) {
+      const result = await CareConnect.api("/api/patients", { method: "POST", body: data });
+      selectedBedId = result.patient.bed_id;
+      showMessage("pageMessage",
+        result.patient.full_name + " admitted to bed " + result.patient.bed_id + ".", "success");
+      resetForm();
+    } else {
+      const result = await CareConnect.api("/api/patients/" + editingPatientId, {
+        method: "PUT", body: data
+      });
+      showMessage("pageMessage", result.patient.full_name + "'s details were updated.", "success");
+      endEditMode();
+    }
+    await loadBoard();
+  } catch (error) {
+    showMessage("formMessage", error.message, "error");
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+function startEdit() {
+  if (!selectedPatient) return;
+  const p = selectedPatient;
+
+  editingPatientId = p.id;
+  $("formTitle").textContent = "Edit patient: bed " + p.bed_id;
+  $("saveBtn").textContent = "Save changes";
+  $("cancelEditBtn").hidden = false;
+
+  $("patientName").value = p.full_name;
+  $("age").value = p.age;
+  $("gender").value = p.gender;
+  updateDoctorOptions(p.attending_doctor_id);
+  $("diagnosis").value = p.diagnosis;
+
+  // Ward and bed are changed with Transfer, not here.
+  $("department").disabled = true;
+  $("bedSelect").disabled = true;
+  showMessage("formMessage", "", "");
+  $("patientName").focus();
+}
+
+function endEditMode() {
+  editingPatientId = null;
+  $("formTitle").textContent = "Admit patient";
+  $("saveBtn").textContent = "Admit patient";
+  $("cancelEditBtn").hidden = true;
+  $("department").disabled = false;
+  $("bedSelect").disabled = false;
+  resetForm();
+  showMessage("formMessage", "", "");
+  updateBedOptions();
+  updateDoctorOptions();
+}
+
+function cancelEdit() {
+  endEditMode();
+}
+
+/* ---------- UPDATE: transfer ---------- */
+
+function showTransfer() {
+  if (!selectedPatient) return;
+  const free = beds.filter(bed => !bed.patient_id);
+  if (!free.length) {
+    showMessage("pageMessage", "No free beds available for transfer.", "error");
+    return;
+  }
+  $("transferBed").replaceChildren(...free.map(bed => new Option(bed.id, bed.id)));
+  $("transferBox").hidden = false;
+}
+
+function hideTransfer() {
+  $("transferBox").hidden = true;
+}
+
+async function confirmTransfer() {
+  if (!selectedPatient) return;
+  const toBed = $("transferBed").value;
+  try {
+    const result = await CareConnect.api("/api/patients/" + selectedPatient.id + "/transfer", {
+      method: "POST", body: { to_bed_id: toBed }
+    });
+    selectedBedId = result.patient.bed_id;
+    showMessage("pageMessage",
+      result.patient.full_name + " transferred to bed " + result.patient.bed_id + ".", "success");
+    if (editingPatientId === selectedPatient.id) endEditMode();
+    await loadBoard();
+  } catch (error) {
+    showMessage("pageMessage", error.message, "error");
+  }
+}
+
+/* ---------- DELETE (soft): discharge ---------- */
+
+async function dischargePatient() {
+  if (!selectedPatient) return;
+  const p = selectedPatient;
+  if (!confirm("Discharge " + p.full_name + " from bed " + p.bed_id + "?")) return;
+
+  try {
+    await CareConnect.api("/api/patients/" + p.id + "/discharge", { method: "POST" });
+    showMessage("pageMessage", p.full_name + " was discharged.", "success");
+    if (editingPatientId === p.id) endEditMode();
+    selectedBedId = null;
+    await loadBoard();
+  } catch (error) {
+    showMessage("pageMessage", error.message, "error");
+  }
+}
+
+$("department").addEventListener("change", () => {
+  selectedBedId = null;
+  loadBoard();
+});
+
+CareConnect.ready.then(loadBoard);
 </script>
 
 </body>
