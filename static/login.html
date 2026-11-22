@@ -110,6 +110,15 @@
       display: none;    /* hidden by default */
     }
 
+    .error-message.info {
+      color: #2b70b8;
+    }
+
+    .btn-login:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
     .footer-text {
       color: #8896a4;
       font-size: 12px;
@@ -177,42 +186,54 @@
   </div>
 
   <script>
-    function handleLogin(event) {
+    function showMessage(text, isInfo) {
+      const box = document.getElementById('errorMessage');
+      box.textContent = text;
+      box.classList.toggle('info', Boolean(isInfo));
+      box.style.display = text ? 'block' : 'none';
+    }
+
+    async function handleLogin(event) {
       event.preventDefault();
-      
-      const usernameInput = document.getElementById('username').value.trim();
-      const passwordInput = document.getElementById('password').value;
-      const errorDiv = document.getElementById('errorMessage');
 
-      // Reset error state
-      errorDiv.style.display = 'none';
-      errorDiv.textContent = '';
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const button = document.querySelector('.btn-login');
 
-      // API Call example to your Flask/Python backend:
-      /*
-      fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: usernameInput, password: passwordInput })
-      })
-      .then(res => res.json())
-      .then(data => {
-        if(data.success) {
-          window.location.href = data.redirectUrl;
-        } else {
-          errorDiv.textContent = data.message || 'Invalid username or password';
-          errorDiv.style.display = 'block';
+      showMessage('');
+      button.disabled = true;
+      button.textContent = 'Logging in...';
+
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ username, password })
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.ok) {
+          window.location.href = data.redirect;
+          return;
         }
-      });
-      */
-
-      // Frontend demonstration check
-      if (usernameInput === "nurse.sadia" && passwordInput === "123456") {
-        alert("Login successful! Redirecting to dashboard...");
-      } else {
-        errorDiv.textContent = "Invalid username or password";
-        errorDiv.style.display = "block";
+        showMessage(data.error || 'Login failed. Please try again.');
+      } catch (_) {
+        showMessage('Cannot reach the CareConnect server. Is it running?');
       }
+
+      button.disabled = false;
+      button.textContent = 'Log in';
+    }
+
+    // Password resets are done by the administrator in User Management.
+    function showForgotPassword(event) {
+      event.preventDefault();
+      showMessage('Please contact the system administrator to reset your password.', true);
+    }
+
+    if (new URLSearchParams(window.location.search).get('expired') === '1') {
+      showMessage('Your session expired after 15 minutes of inactivity. Please log in again.', true);
     }
   </script>
 

@@ -152,7 +152,7 @@
 <body>
   <header class="header">
     <div class="brand">CareConnect <span>| Nursing</span></div>
-    <div class="nurse-name">Nurse: Sadia Akter</div>
+    <div class="nurse-name" id="currentUser"></div>
   </header>
 
   <main class="container">
@@ -237,6 +237,7 @@
     </section>
   </main>
 
+  <script src="js/auth.js"></script>
   <script>
     // UC-05 frontend demonstration only. In the finished Flask application,
     // the server must validate vitals, calculate EWS, store records, and trigger alerts.

@@ -207,9 +207,7 @@ th { background: #e8eff6; color: #14365a; }
   <div class="brand">
     CareConnect <span>| Clinical Notes</span>
   </div>
-  <div class="doctor-name">
-    Dr. Farhana Islam | Medical Officer
-  </div>
+  <div class="doctor-name" id="currentUser"></div>
 </header>
 
 <main class="container">
@@ -326,6 +324,7 @@ th { background: #e8eff6; color: #14365a; }
 
 </main>
 
+<script src="js/auth.js"></script>
 <script>
 // UC-07 frontend prototype.
 // Flask must handle authentication, authorization, note revisions,

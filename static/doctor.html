@@ -181,9 +181,7 @@ tr:hover td { background: #f5f8fa; }
   <div class="brand">
     CareConnect <span>| Doctor Dashboard</span>
   </div>
-  <div class="doctor-name">
-    Doctor: Dr. Farhana Islam | Medicine
-  </div>
+  <div class="doctor-name" id="currentUser"></div>
 </header>
 
 <main class="container">
@@ -267,6 +265,7 @@ tr:hover td { background: #f5f8fa; }
   </section>
 </main>
 
+<script src="js/auth.js"></script>
 <script>
 // UC-06 frontend prototype.
 // The actual application must enforce doctor permissions on Flask,
