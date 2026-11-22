@@ -4,44 +4,13 @@ Run from the project folder:  python -m unittest discover tests -v
 Each test uses its own temporary database, so the real one is never touched.
 """
 
-import os
-import sys
-import tempfile
 import time
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from app import create_app  # noqa: E402
-from db import connect  # noqa: E402
-import seed  # noqa: E402
+from base import CareConnectTestCase
 
 
-class AuthTestCase(unittest.TestCase):
-    def setUp(self):
-        handle, self.db_path = tempfile.mkstemp(suffix=".db")
-        os.close(handle)
-        conn = connect(self.db_path)
-        seed.seed(conn)
-        conn.close()
-
-        self.app = create_app({"DATABASE": self.db_path, "TESTING": True, "SECRET_KEY": "test"})
-        self.client = self.app.test_client()
-
-    def tearDown(self):
-        os.remove(self.db_path)
-
-    def get(self, path):
-        """GET a URL and close the response (avoids unclosed-file warnings)."""
-        response = self.client.get(path)
-        response.get_data()
-        response.close()
-        return response
-
-    def login(self, username, password=seed.DEMO_PASSWORD):
-        return self.client.post("/api/login", json={"username": username, "password": password})
-
+class AuthTestCase(CareConnectTestCase):
     # --- login ---------------------------------------------------------------
 
     def test_valid_login_redirects_by_role(self):
@@ -104,7 +73,7 @@ class AuthTestCase(unittest.TestCase):
 
     def test_deactivated_while_logged_in_is_logged_out(self):
         self.login("nurse.sadia")
-        conn = connect(self.db_path)
+        conn = self.db()
         conn.execute("UPDATE users SET is_active = 0 WHERE username = 'nurse.sadia'")
         conn.commit()
         conn.close()

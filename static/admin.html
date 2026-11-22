@@ -233,6 +233,53 @@
       color: #1e293b;
     }
 
+    .action-btn:disabled,
+    .status:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      text-decoration: none;
+    }
+
+    .form-group input:disabled,
+    .form-group select:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
+
+    .form-group small {
+      display: block;
+      margin-top: 4px;
+      color: #64748b;
+      font-size: 12px;
+    }
+
+    .page-message,
+    .form-error {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 5px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .page-message.success {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .page-message.error,
+    .form-error.visible {
+      display: block;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .save-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
     @media (max-width: 600px) {
       .header {
         padding: 14px;
@@ -282,10 +329,12 @@
 
     <h2>User Management</h2>
 
+    <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+
     <div class="toolbar">
       <div class="search-area">
         <label for="searchInput">
-          Search by name or role
+          Search by name, username or role
         </label>
 
         <input
@@ -308,6 +357,7 @@
         <thead>
           <tr>
             <th>ID</th>
+            <th>Username</th>
             <th>Full name</th>
             <th>Role</th>
             <th>Rank</th>
@@ -329,16 +379,31 @@
 
       <h3 id="modalTitle">Add New User</h3>
 
-      <form id="userForm" onsubmit="saveUser(event)">
+      <div id="formError" class="form-error" role="alert"></div>
+
+      <form id="userForm" onsubmit="saveUser(event)" novalidate>
 
         <div class="form-group">
           <label for="fullName">Full Name</label>
-          <input type="text" id="fullName" required>
+          <input type="text" id="fullName" maxlength="100" required>
+        </div>
+
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" maxlength="30"
+                 placeholder="e.g. dr.karim" autocomplete="off" required>
+          <small>3-30 characters: lowercase letters, numbers, dot, dash or underscore.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="password" id="passwordLabel">Initial Password</label>
+          <input type="password" id="password" minlength="6" autocomplete="new-password">
+          <small id="passwordHint">At least 6 characters.</small>
         </div>
 
         <div class="form-group">
           <label for="role">Role</label>
-          <select id="role" required>
+          <select id="role" required onchange="applyRoleRules()">
             <option value="Doctor">Doctor</option>
             <option value="Nurse">Nurse</option>
             <option value="Admin">Admin</option>
@@ -347,8 +412,8 @@
 
         <div class="form-group">
           <label for="rank">Rank</label>
-          <input type="number" id="rank" min="1"
-                 placeholder="Optional">
+          <input type="number" id="rank" min="1" max="11" step="1">
+          <small id="rankHint">Doctors only: 1 (most junior) to 11 (Head of Department).</small>
         </div>
 
         <div class="form-group">
@@ -356,9 +421,7 @@
           <select id="department" required>
             <option value="Medicine">Medicine</option>
             <option value="Surgery">Surgery</option>
-            <option value="Administration">
-              Administration
-            </option>
+            <option value="Administration">Administration</option>
           </select>
         </div>
 
@@ -369,7 +432,7 @@
             Cancel
           </button>
 
-          <button type="submit" class="save-btn">
+          <button type="submit" class="save-btn" id="saveBtn">
             Save User
           </button>
         </div>
@@ -380,240 +443,262 @@
 
   <script src="js/auth.js"></script>
   <script>
-    // Demo user data
-    let users = [
-      {
-        id: "U01",
-        name: "Dr. Anwar Rahman",
-        role: "Doctor",
-        rank: "7",
-        department: "Medicine",
-        status: "Active"
-      },
-      {
-        id: "U02",
-        name: "Dr. Farhana Islam",
-        role: "Doctor",
-        rank: "2",
-        department: "Medicine",
-        status: "Active"
-      },
-      {
-        id: "U03",
-        name: "Dr. Imran Hossain",
-        role: "Doctor",
-        rank: "1",
-        department: "Surgery",
-        status: "Active"
-      },
-      {
-        id: "U04",
-        name: "Sadia Akter",
-        role: "Nurse",
-        rank: "-",
-        department: "Medicine",
-        status: "Active"
-      },
-      {
-        id: "U05",
-        name: "Mizanur Rahman",
-        role: "Nurse",
-        rank: "-",
-        department: "Surgery",
-        status: "Inactive"
-      },
-      {
-        id: "U06",
-        name: "Tahmina Khan",
-        role: "Admin",
-        rank: "-",
-        department: "Administration",
-        status: "Active"
-      }
-    ];
+    // UC-02: user management. All data is loaded from and saved to the
+    // Flask API; the server repeats every validation check below.
 
-    let editingIndex = -1;
+    let users = [];
+    let currentUserId = null;
+    let editingId = null;
 
-    // Protect user-provided values when inserting HTML
     function escapeHTML(value) {
-      return String(value).replace(/[&<>"']/g, function(char) {
-        const characters = {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;"
-        };
-        return characters[char];
-      });
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
     }
 
-    // Display users in table
+    function displayId(id) {
+      return "U" + String(id).padStart(2, "0");
+    }
+
+    function showPageMessage(text, type) {
+      const box = document.getElementById("pageMessage");
+      box.textContent = text;
+      box.className = "page-message " + (text ? type : "");
+    }
+
+    function showFormError(text) {
+      const box = document.getElementById("formError");
+      box.textContent = text;
+      box.classList.toggle("visible", Boolean(text));
+    }
+
+    // READ
+    async function loadUsers() {
+      try {
+        const data = await CareConnect.api("/api/users");
+        users = data.users;
+        displayUsers();
+      } catch (error) {
+        showPageMessage("Could not load users: " + error.message, "error");
+      }
+    }
+
     function displayUsers() {
       const table = document.getElementById("userTable");
-      const search = document.getElementById("searchInput")
-        .value.toLowerCase().trim();
+      const search = document.getElementById("searchInput").value.toLowerCase().trim();
 
-      table.innerHTML = "";
+      const visible = users.filter(user =>
+        [user.full_name, user.username, user.role].some(
+          value => value.toLowerCase().includes(search)
+        )
+      );
 
-      users.forEach(function(user, index) {
-        if (
-          !user.name.toLowerCase().includes(search) &&
-          !user.role.toLowerCase().includes(search)
-        ) {
-          return;
-        }
+      table.innerHTML = visible.map(user => {
+        const isSelf = user.id === currentUserId;
+        const statusText = user.is_active ? "Active" : "Inactive";
+        const statusClass = user.is_active ? "active" : "inactive";
+        const actionText = user.is_active ? "Deactivate" : "Activate";
+        const lock = isSelf && user.is_active
+          ? 'disabled title="You cannot deactivate your own account"'
+          : 'title="Click to change status"';
 
-        const statusClass =
-          user.status === "Active" ? "active" : "inactive";
-
-        const actionText =
-          user.status === "Active" ? "Deactivate" : "Activate";
-
-        const row = `
+        return `
           <tr>
-            <td>${escapeHTML(user.id)}</td>
-            <td>${escapeHTML(user.name)}</td>
+            <td>${displayId(user.id)}</td>
+            <td>${escapeHTML(user.username)}</td>
+            <td>${escapeHTML(user.full_name)}${isSelf ? " (you)" : ""}</td>
             <td>${escapeHTML(user.role)}</td>
-            <td>${escapeHTML(user.rank)}</td>
+            <td>${user.rank ?? "-"}</td>
             <td>${escapeHTML(user.department)}</td>
             <td>
-                <button class="status ${statusClass}"onclick="toggleStatus(${index})"title="Click to change status">
-                ${escapeHTML(user.status)}
-                </button>
+              <button class="status ${statusClass}" onclick="toggleStatus(${user.id})" ${lock}>
+                ${statusText}
+              </button>
             </td>
             <td>
-              <button class="action-btn"
-                onclick="editUser(${index})">Edit</button>
+              <button class="action-btn" onclick="editUser(${user.id})">Edit</button>
               |
-              <button class="action-btn"
-                onclick="toggleStatus(${index})">
+              <button class="action-btn" onclick="toggleStatus(${user.id})" ${lock}>
                 ${actionText}
               </button>
             </td>
-          </tr>
-        `;
+          </tr>`;
+      }).join("");
 
-        table.innerHTML += row;
-      });
-
-      if (table.innerHTML === "") {
+      if (!visible.length) {
         table.innerHTML = `
           <tr>
-            <td colspan="7" style="text-align:center">
-              No users found
-            </td>
-          </tr>
-        `;
+            <td colspan="8" style="text-align:center">No users found</td>
+          </tr>`;
       }
     }
 
-    // Search users
     function searchUsers() {
       displayUsers();
     }
 
-    // Open Add User form
+    // Rank only applies to doctors; Admins belong to Administration.
+    function applyRoleRules() {
+      const roleSelect = document.getElementById("role");
+      const role = roleSelect.value;
+      const rank = document.getElementById("rank");
+      const department = document.getElementById("department");
+
+      rank.disabled = role !== "Doctor";
+      if (rank.disabled) rank.value = "";
+      document.getElementById("rankHint").textContent = role === "Doctor"
+        ? "Required: 1 (most junior) to 11 (Head of Department)."
+        : "Only doctors have a rank.";
+
+      [...department.options].forEach(option => {
+        option.disabled = role === "Admin"
+          ? option.value !== "Administration"
+          : option.value === "Administration";
+      });
+      if (department.selectedOptions[0].disabled) {
+        department.value = role === "Admin" ? "Administration" : "Medicine";
+      }
+
+      // Admins cannot remove their own Admin role.
+      [...roleSelect.options].forEach(option => {
+        option.disabled = editingId === currentUserId && option.value !== "Admin";
+      });
+    }
+
+    function openModal(title) {
+      document.getElementById("modalTitle").textContent = title;
+      showFormError("");
+      applyRoleRules();
+      document.getElementById("userModal").style.display = "flex";
+      document.getElementById("fullName").focus();
+    }
+
     function openAddModal() {
-      editingIndex = -1;
-
-      document.getElementById("modalTitle").textContent =
-        "Add New User";
-
+      editingId = null;
       document.getElementById("userForm").reset();
-
-      document.getElementById("userModal").style.display =
-        "flex";
+      document.getElementById("passwordLabel").textContent = "Initial Password";
+      document.getElementById("passwordHint").textContent = "Required. At least 6 characters.";
+      openModal("Add New User");
     }
 
-    // Open Edit User form
-    function editUser(index) {
-      editingIndex = index;
+    function editUser(id) {
+      const user = users.find(item => item.id === id);
+      if (!user) return;
 
-      const user = users[index];
-
-      document.getElementById("modalTitle").textContent =
-        "Edit User";
-
-      document.getElementById("fullName").value = user.name;
+      editingId = id;
+      document.getElementById("fullName").value = user.full_name;
+      document.getElementById("username").value = user.username;
+      document.getElementById("password").value = "";
       document.getElementById("role").value = user.role;
-
-      document.getElementById("rank").value =
-        user.rank === "-" ? "" : user.rank;
-
-      document.getElementById("department").value =
-        user.department;
-
-      document.getElementById("userModal").style.display =
-        "flex";
+      document.getElementById("rank").value = user.rank ?? "";
+      document.getElementById("department").value = user.department;
+      document.getElementById("passwordLabel").textContent = "Reset Password";
+      document.getElementById("passwordHint").textContent =
+        "Leave blank to keep the current password.";
+      openModal("Edit User: " + user.full_name);
     }
 
-    // Save new or edited user
-    function saveUser(event) {
+    function collectForm() {
+      const role = document.getElementById("role").value;
+      const rankValue = document.getElementById("rank").value;
+      return {
+        full_name: document.getElementById("fullName").value.trim(),
+        username: document.getElementById("username").value.trim().toLowerCase(),
+        password: document.getElementById("password").value,
+        role: role,
+        rank: role === "Doctor" && rankValue !== "" ? Number(rankValue) : null,
+        department: document.getElementById("department").value
+      };
+    }
+
+    // Quick checks in the browser; the server checks the same rules.
+    function validateForm(data) {
+      if (!data.full_name) return "Full name is required.";
+      if (!/^[a-z0-9._-]{3,30}$/.test(data.username)) {
+        return "Username must be 3-30 characters: lowercase letters, numbers, dot, dash or underscore.";
+      }
+      if (editingId === null && !data.password) return "An initial password is required.";
+      if (data.password && data.password.length < 6) {
+        return "Password must be at least 6 characters.";
+      }
+      if (data.role === "Doctor" &&
+          !(Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 11)) {
+        return "Doctors need a rank from 1 to 11.";
+      }
+      return "";
+    }
+
+    // CREATE / UPDATE
+    async function saveUser(event) {
       event.preventDefault();
 
-      const name = document.getElementById("fullName")
-        .value.trim();
-
-      const role = document.getElementById("role").value;
-      const rank = document.getElementById("rank").value || "-";
-      const department =
-        document.getElementById("department").value;
-
-      if (!name) {
-        alert("Please enter a full name.");
+      const data = collectForm();
+      const problem = validateForm(data);
+      if (problem) {
+        showFormError(problem);
         return;
       }
 
-      if (editingIndex === -1) {
-        const nextId = Math.max(
-          0,
-          ...users.map(user => Number(user.id.slice(1)) || 0)
-        ) + 1;
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.disabled = true;
 
-        users.push({
-          id: "U" + String(nextId).padStart(2, "0"),
-          name: name,
-          role: role,
-          rank: rank,
-          department: department,
-          status: "Active"
-        });
+      try {
+        if (editingId === null) {
+          const result = await CareConnect.api("/api/users", { method: "POST", body: data });
+          showPageMessage(result.user.full_name + " was added.", "success");
+        } else {
+          const result = await CareConnect.api("/api/users/" + editingId, {
+            method: "PUT", body: data
+          });
+          showPageMessage(result.user.full_name + " was updated.", "success");
+        }
+        closeModal();
+        await loadUsers();
+      } catch (error) {
+        showFormError(error.message);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
 
-        alert("User added successfully!");
+    // DELETE (soft): deactivate or reactivate
+    async function toggleStatus(id) {
+      const user = users.find(item => item.id === id);
+      if (!user) return;
 
-      } else {
-        users[editingIndex].name = name;
-        users[editingIndex].role = role;
-        users[editingIndex].rank = rank;
-        users[editingIndex].department = department;
-
-        alert("User updated successfully!");
+      const activate = !user.is_active;
+      if (!activate && !confirm(
+        "Deactivate " + user.full_name + "? They will no longer be able to log in."
+      )) {
+        return;
       }
 
-      closeModal();
-      displayUsers();
+      try {
+        await CareConnect.api("/api/users/" + id + "/status", {
+          method: "PATCH", body: { is_active: activate }
+        });
+        showPageMessage(
+          user.full_name + (activate ? " was activated." : " was deactivated."), "success"
+        );
+        await loadUsers();
+      } catch (error) {
+        showPageMessage(error.message, "error");
+      }
     }
 
-    // Activate or deactivate user
-    function toggleStatus(index) {
-     if (users[index].status === "Active") {
-        users[index].status = "Inactive";
-     } else {
-        users[index].status = "Active";
-    }
-
-  displayUsers();
-}
-
-    // Close popup
     function closeModal() {
-      document.getElementById("userModal").style.display =
-        "none";
+      document.getElementById("userModal").style.display = "none";
+      editingId = null;
     }
 
-    // Initial table load
-    displayUsers();
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeModal();
+    });
+
+    CareConnect.ready.then(user => {
+      currentUserId = user.id;
+      loadUsers();
+    });
   </script>
 
 </body>
