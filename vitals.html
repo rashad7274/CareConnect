@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CareConnect - Record Vital Signs</title>
+  <style>
+    :root {
+      --navy: #17385e;
+      --page: #f7f9fc;
+      --border: #cbd8e7;
+      --text: #252c39;
+      --muted: #516078;
+      --blue: #2d70b7;
+      --red: #c93034;
+      --amber: #b86c0c;
+      --green: #237b50;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .header {
+      height: 56px;
+      background: var(--navy);
+      color: #fff;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { font-size: 24px; font-weight: 700; white-space: nowrap; }
+    .brand span { color: #b8cee2; font-size: 18px; font-weight: 400; }
+    .nurse-name { color: #e5edf7; font-size: 14px; white-space: nowrap; }
+
+    .container { padding: 21px 30px 35px; max-width: 1500px; margin: auto; }
+    h1 { margin: 0 0 6px; color: var(--navy); font-size: 22px; line-height: 1.2; }
+
+    .patient-banner {
+      background: #eaf0f7;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 19px 20px;
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: .15px;
+    }
+
+    .patient-banner .separator { font-weight: 400; color: #273244; margin: 0 2px; }
+    .main-grid { display: grid; grid-template-columns: 1.64fr 1fr; gap: 28px; margin-top: 18px; }
+
+    .panel {
+      min-width: 0;
+      height: 302px;
+      border: 2px solid #d1dce9;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .vitals-panel { padding: 23px; }
+    .vitals-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; row-gap: 38px; }
+    .field label { display: block; margin: 0 0 5px; color: var(--muted); font-size: 13px; letter-spacing: .2px; }
+    .field input {
+      width: 100%; height: 36px; padding: 6px 10px;
+      border: 2px solid #d7e0ea; border-radius: 6px;
+      color: #354158; background: #fff; font: 14px Arial, sans-serif;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--blue); }
+    .field input[aria-invalid="true"] { border-color: var(--red); }
+    .field .field-error { display: none; margin-top: 4px; color: var(--red); font-size: 11px; }
+    .field input[aria-invalid="true"] + .field-error { display: block; }
+
+    .save-btn {
+      width: 201px; height: 38px; margin-top: 53px;
+      border: 0; border-radius: 6px;
+      background: var(--blue); color: white; font-weight: 700; font-size: 14px;
+      cursor: pointer;
+    }
+    .save-btn:hover { background: #245e9c; }
+    .save-btn:focus-visible { outline: 3px solid #9ac3f2; outline-offset: 2px; }
+
+    .score-panel { text-align: center; padding: 23px 16px 16px; }
+    .score-panel h2 { margin: 0; color: var(--navy); font-size: 17px; line-height: 1.3; }
+    .score-number { margin: 27px 0 30px; font-size: 78px; line-height: 1; font-weight: 700; color: var(--red); }
+    .risk-badge {
+      display: inline-block; border-radius: 14px; padding: 5px 10px 4px;
+      background: var(--red); color: #fff; font-size: 12px; line-height: 1.3; font-weight: 700;
+    }
+    .risk-message { margin: 27px 0 0; color: var(--muted); font-size: 13px; }
+    .score-panel.low .score-number { color: var(--green); }
+    .score-panel.low .risk-badge { background: var(--green); }
+    .score-panel.medium .score-number { color: var(--amber); }
+    .score-panel.medium .risk-badge { background: var(--amber); }
+    .score-panel.high .score-number { color: var(--red); }
+    .score-panel.high .risk-badge { background: var(--red); }
+
+    .recent { margin-top: 26px; }
+    .recent h2 { color: var(--navy); font-size: 18px; margin: 0 0 10px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; border: 2px solid #d3deeb; background: #fff; }
+    th, td { text-align: left; height: 34px; padding: 7px 9px; border-bottom: 2px solid #d3deeb; }
+    th { background: #e9f0f7; color: var(--navy); font-weight: 700; }
+    tr:last-child td { border-bottom: 0; }
+
+    .feedback { display: none; margin-top: 12px; padding: 10px 13px; border-radius: 5px; font-size: 13px; }
+    .feedback.visible { display: block; }
+    .feedback.success { background: #e9f7ef; color: #18673c; border: 1px solid #b4dfc5; }
+    .feedback.error { background: #ffeded; color: #ac2529; border: 1px solid #f0bcbe; }
+    .prototype-note { margin: 12px 0 0; font-size: 12px; color: #68758a; }
+
+    @media (max-width: 1000px) {
+      .main-grid { grid-template-columns: 1fr; gap: 18px; }
+      .panel { height: auto; min-height: 260px; }
+      .score-panel { min-height: 280px; }
+      .save-btn { margin-top: 40px; }
+    }
+    @media (max-width: 640px) {
+      .header { padding: 0 14px; }
+      .brand { font-size: 18px; }
+      .brand span { font-size: 14px; }
+      .nurse-name { font-size: 11px; }
+      .container { padding: 20px 14px; }
+      .patient-banner { padding: 14px; font-size: 13px; gap: 7px; }
+      .vitals-panel { padding: 18px; }
+      .vitals-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; gap: 20px 12px; }
+      .save-btn { width: 100%; margin-top: 28px; }
+      table { min-width: 710px; }
+    }
+    @media (max-width: 370px) {
+      .vitals-fields { grid-template-columns: 1fr; }
+      .header { gap: 6px; }
+      .brand { font-size: 16px; }
+      .brand span { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">CareConnect <span>| Nursing</span></div>
+    <div class="nurse-name">Nurse: Sadia Akter</div>
+  </header>
+
+  <main class="container">
+    <h1>Record Vital Signs</h1>
+
+    <section class="patient-banner" aria-label="Selected patient">
+      <span>Bed B12</span><span class="separator">|</span>
+      <span>Rahim Uddin, 54, Male</span><span class="separator">|</span>
+      <span>Medicine</span><span class="separator">|</span>
+      <span>Dr. Anwar Rahman</span>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel vitals-panel" aria-label="Vital signs form">
+        <form id="vitalsForm" novalidate>
+          <div class="vitals-fields">
+            <div class="field">
+              <label for="temperature">Temperature (°C)</label>
+              <input id="temperature" type="number" min="25" max="45" step="0.1" value="38.6" required />
+              <span class="field-error">Enter a temperature between 25 and 45°C.</span>
+            </div>
+            <div class="field">
+              <label for="pulse">Pulse (bpm)</label>
+              <input id="pulse" type="number" min="20" max="250" step="1" value="112" required />
+              <span class="field-error">Enter a pulse between 20 and 250.</span>
+            </div>
+            <div class="field">
+              <label for="systolic">Systolic BP (mmHg)</label>
+              <input id="systolic" type="number" min="40" max="300" step="1" value="98" required />
+              <span class="field-error">Enter a valid systolic pressure.</span>
+            </div>
+            <div class="field">
+              <label for="diastolic">Diastolic BP (mmHg)</label>
+              <input id="diastolic" type="number" min="20" max="200" step="1" value="62" required />
+              <span class="field-error">It must be lower than systolic BP.</span>
+            </div>
+            <div class="field">
+              <label for="spo2">SpO2 (%)</label>
+              <input id="spo2" type="number" min="0" max="100" step="1" value="93" required />
+              <span class="field-error">Enter a percentage between 0 and 100.</span>
+            </div>
+            <div class="field">
+              <label for="respRate">Respiratory rate (/min)</label>
+              <input id="respRate" type="number" min="1" max="70" step="1" value="24" required />
+              <span class="field-error">Enter a respiratory rate between 1 and 70.</span>
+            </div>
+          </div>
+          <button class="save-btn" type="submit">Save vitals</button>
+        </form>
+      </section>
+
+      <section class="panel score-panel high" id="scorePanel" aria-live="polite">
+        <h2>Early Warning Score</h2>
+        <div class="score-number" id="scoreNumber">9</div>
+        <span class="risk-badge" id="riskBadge">HIGH RISK</span>
+        <p class="risk-message" id="riskMessage">Critical alert will be sent to doctors</p>
+      </section>
+    </div>
+
+    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+
+    <section class="recent" aria-label="Recent vital signs">
+      <h2>Recent entries</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Temp</th>
+              <th scope="col">Pulse</th>
+              <th scope="col">BP</th>
+              <th scope="col">SpO2</th>
+              <th scope="col">Resp. rate</th>
+              <th scope="col">EWS</th>
+              <th scope="col">Recorded by</th>
+            </tr>
+          </thead>
+          <tbody id="recentEntries"></tbody>
+        </table>
+      </div>
+      <p class="prototype-note">Frontend prototype using fictional data. Scores are demo previews only; no doctor alerts are sent. A backend must calculate and save authoritative EWS values before clinical use.</p>
+    </section>
+  </main>
+
+  <script>
+    // UC-05 frontend demonstration only. In the finished Flask application,
+    // the server must validate vitals, calculate EWS, store records, and trigger alerts.
+    const STORAGE_KEY = "careconnect_uc05_vitals_B12";
+    const nurseName = "S. Akter";
+    const seedEntries = [
+      {time: "09:40", temp: 38.6, pulse: 112, systolic: 98, diastolic: 62, spo2: 93, resp: 24, ews: 9, by: "S. Akter"},
+      {time: "06:10", temp: 37.9, pulse: 98, systolic: 118, diastolic: 76, spo2: 95, resp: 20, ews: 2, by: "S. Akter"},
+      {time: "22:05", temp: 37.2, pulse: 88, systolic: 122, diastolic: 80, spo2: 97, resp: 18, ews: 0, by: "M. Rahman"}
+    ];
+
+    function getSavedEntries() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        const parsed = stored ? JSON.parse(stored) : null;
+        return Array.isArray(parsed) ? parsed : seedEntries.slice();
+      } catch (_) {
+        return seedEntries.slice();
+      }
+    }
+
+    let entries = getSavedEntries();
+    const fieldIds = ["temperature", "pulse", "systolic", "diastolic", "spo2", "respRate"];
+
+    function collectVitals() {
+      const result = {};
+      for (const id of fieldIds) {
+        const field = document.getElementById(id);
+        result[id] = field.value.trim() === "" ? NaN : Number(field.value);
+      }
+      return result;
+    }
+
+    function validateVitals(values, showErrors) {
+      const ranges = {
+        temperature: [25,45], pulse: [20,250], systolic: [40,300],
+        diastolic: [20,200], spo2: [0,100], respRate: [1,70]
+      };
+      let valid = true;
+      for (const id of fieldIds) {
+        const input = document.getElementById(id);
+        const [low, high] = ranges[id];
+        const value = values[id];
+        const isValid = Number.isFinite(value) && value >= low && value <= high && input.validity.valid &&
+          (id !== "diastolic" || value < values.systolic);
+        if (showErrors) input.setAttribute("aria-invalid", String(!isValid));
+        if (!isValid) valid = false;
+      }
+      return valid;
+    }
+
+    // The simplified five-parameter NEWS-style thresholds from the CareConnect SRS.
+    // This is intentionally NOT presented as a validated clinical NEWS2 score.
+    function calculateDemoEws(v) {
+      const respiratory = v.respRate <= 8 ? 3 : v.respRate <= 11 ? 1 : v.respRate <= 20 ? 0 : v.respRate <= 24 ? 2 : 3;
+      const oxygen = v.spo2 <= 91 ? 3 : v.spo2 <= 93 ? 2 : v.spo2 <= 95 ? 1 : 0;
+      const systolic = v.systolic <= 90 ? 3 : v.systolic <= 100 ? 2 : v.systolic <= 110 ? 1 : v.systolic <= 219 ? 0 : 3;
+      const pulse = v.pulse <= 40 ? 3 : v.pulse <= 50 ? 1 : v.pulse <= 90 ? 0 : v.pulse <= 110 ? 1 : v.pulse <= 130 ? 2 : 3;
+      const temp = v.temperature <= 35 ? 3 : v.temperature <= 36 ? 1 : v.temperature <= 38 ? 0 : v.temperature <= 39 ? 1 : 2;
+      return respiratory + oxygen + systolic + pulse + temp;
+    }
+
+    function updateScore() {
+      const v = collectVitals();
+      const valid = validateVitals(v, false);
+      const panel = document.getElementById("scorePanel");
+      const number = document.getElementById("scoreNumber");
+      const badge = document.getElementById("riskBadge");
+      const message = document.getElementById("riskMessage");
+      panel.classList.remove("low", "medium", "high");
+      if (!valid) {
+        number.textContent = "–";
+        badge.textContent = "CHECK INPUT";
+        message.textContent = "Enter valid vital signs to preview a score";
+        panel.classList.add("medium");
+        return;
+      }
+      const score = calculateDemoEws(v);
+      number.textContent = score;
+      const risk = score >= 7 ? "high" : score >= 5 ? "medium" : "low";
+      panel.classList.add(risk);
+      badge.textContent = risk === "high" ? "HIGH RISK" : risk === "medium" ? "MEDIUM RISK" : "LOW RISK";
+      message.textContent = risk === "high" ? "Critical alert will be sent to doctors" :
+        risk === "medium" ? "Monitor the patient closely" : "No high-risk alert at this score";
+    }
+
+    function renderEntries() {
+      const body = document.getElementById("recentEntries");
+      body.replaceChildren();
+      entries.slice(0, 10).forEach(entry => {
+        const row = document.createElement("tr");
+        const cells = [entry.time, entry.temp, entry.pulse, `${entry.systolic}/${entry.diastolic}`,
+          entry.spo2, entry.resp, entry.ews, entry.by];
+        cells.forEach(value => {
+          const td = document.createElement("td");
+          td.textContent = String(value);
+          row.appendChild(td);
+        });
+        body.appendChild(row);
+      });
+    }
+
+    function notify(message, type) {
+      const feedback = document.getElementById("feedback");
+      feedback.textContent = message;
+      feedback.className = `feedback visible ${type}`;
+    }
+
+    document.getElementById("vitalsForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const v = collectVitals();
+      if (!validateVitals(v, true)) {
+        notify("Please correct the highlighted fields before saving.", "error");
+        updateScore();
+        return;
+      }
+
+      const now = new Date();
+      const time = new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hour12: false}).format(now);
+      const record = {
+        time, temp: v.temperature, pulse: v.pulse, systolic: v.systolic,
+        diastolic: v.diastolic, spo2: v.spo2, resp: v.respRate,
+        ews: calculateDemoEws(v), by: nurseName
+      };
+      entries.unshift(record);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+      catch (_) { /* Page remains usable when browser storage is unavailable. */ }
+      renderEntries();
+      notify(`Vitals saved in this browser (demo EWS: ${record.ews}). No notification was sent to a doctor.`, "success");
+    });
+
+    fieldIds.forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        document.getElementById(id).removeAttribute("aria-invalid");
+        updateScore();
+      });
+    });
+
+    renderEntries();
+    updateScore();
+  </script>
+</body>
+</html>

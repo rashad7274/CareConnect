@@ -1,0 +1,621 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareConnect - User Management</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #f5f8fa;
+      color: #1e293b;
+    }
+
+    /* Header */
+    .header {
+      background: #14365a;
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .brand span {
+      font-size: 18px;
+      font-weight: normal;
+      color: #b9cddd;
+    }
+
+    .admin-name {
+      font-size: 14px;
+      color: #e5edf5;
+    }
+
+    /* Main content */
+    .container {
+      padding: 22px 30px;
+    }
+
+    h2 {
+      color: #14365a;
+      font-size: 23px;
+      margin-bottom: 14px;
+    }
+
+    /* Search and button */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 26px;
+      gap: 15px;
+    }
+
+    .search-area label {
+      display: block;
+      color: #475569;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .search-box {
+      width: 320px;
+      max-width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: #2b70b8;
+    }
+
+    .add-btn {
+      background: #2b70b8;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 11px 36px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .add-btn:hover {
+      background: #215a96;
+    }
+
+    /* Table */
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    th {
+      background: #e8eff6;
+      color: #14365a;
+      font-weight: bold;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 15px;
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+}
+
+    .active {
+  background-color: #2e8b60;
+}
+
+.inactive {
+  background-color: #718096;
+}
+
+.status:hover {
+  opacity: 0.8;
+}
+
+    .action-btn {
+      background: none;
+      border: none;
+      color: #1e293b;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .action-btn:hover {
+      color: #2b70b8;
+      text-decoration: underline;
+    }
+
+    /* Popup modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 25px;
+      border-radius: 8px;
+      width: 400px;
+      max-width: 100%;
+    }
+
+    .modal-content h3 {
+      color: #14365a;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: white;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .save-btn, .cancel-btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .save-btn {
+      background: #2b70b8;
+      color: white;
+    }
+
+    .cancel-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    @media (max-width: 600px) {
+      .header {
+        padding: 14px;
+      }
+
+      .brand {
+        font-size: 18px;
+      }
+
+      .brand span {
+        font-size: 13px;
+      }
+
+      .container {
+        padding: 20px 15px;
+      }
+
+      .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .search-box, .add-btn {
+        width: 100%;
+      }
+
+      table {
+        min-width: 850px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="brand">
+      CareConnect <span>| Administration</span>
+    </div>
+
+    <div class="admin-name">
+      Admin: Tahmina Khan
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="container">
+
+    <h2>User Management</h2>
+
+    <div class="toolbar">
+      <div class="search-area">
+        <label for="searchInput">
+          Search by name or role
+        </label>
+
+        <input
+          type="text"
+          id="searchInput"
+          class="search-box"
+          placeholder="Search..."
+          oninput="searchUsers()"
+        >
+      </div>
+
+      <button class="add-btn" onclick="openAddModal()">
+        + Add user
+      </button>
+    </div>
+
+    <!-- USER TABLE -->
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Full name</th>
+            <th>Role</th>
+            <th>Rank</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody id="userTable"></tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <!-- ADD / EDIT MODAL -->
+  <div class="modal" id="userModal">
+    <div class="modal-content">
+
+      <h3 id="modalTitle">Add New User</h3>
+
+      <form id="userForm" onsubmit="saveUser(event)">
+
+        <div class="form-group">
+          <label for="fullName">Full Name</label>
+          <input type="text" id="fullName" required>
+        </div>
+
+        <div class="form-group">
+          <label for="role">Role</label>
+          <select id="role" required>
+            <option value="Doctor">Doctor</option>
+            <option value="Nurse">Nurse</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="rank">Rank</label>
+          <input type="number" id="rank" min="1"
+                 placeholder="Optional">
+        </div>
+
+        <div class="form-group">
+          <label for="department">Department</label>
+          <select id="department" required>
+            <option value="Medicine">Medicine</option>
+            <option value="Surgery">Surgery</option>
+            <option value="Administration">
+              Administration
+            </option>
+          </select>
+        </div>
+
+        <div class="modal-buttons">
+          <button type="button"
+                  class="cancel-btn"
+                  onclick="closeModal()">
+            Cancel
+          </button>
+
+          <button type="submit" class="save-btn">
+            Save User
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Demo user data
+    let users = [
+      {
+        id: "U01",
+        name: "Dr. Anwar Rahman",
+        role: "Doctor",
+        rank: "7",
+        department: "Medicine",
+        status: "Active"
+      },
+      {
+        id: "U02",
+        name: "Dr. Farhana Islam",
+        role: "Doctor",
+        rank: "2",
+        department: "Medicine",
+        status: "Active"
+      },
+      {
+        id: "U03",
+        name: "Dr. Imran Hossain",
+        role: "Doctor",
+        rank: "1",
+        department: "Surgery",
+        status: "Active"
+      },
+      {
+        id: "U04",
+        name: "Sadia Akter",
+        role: "Nurse",
+        rank: "-",
+        department: "Medicine",
+        status: "Active"
+      },
+      {
+        id: "U05",
+        name: "Mizanur Rahman",
+        role: "Nurse",
+        rank: "-",
+        department: "Surgery",
+        status: "Inactive"
+      },
+      {
+        id: "U06",
+        name: "Tahmina Khan",
+        role: "Admin",
+        rank: "-",
+        department: "Administration",
+        status: "Active"
+      }
+    ];
+
+    let editingIndex = -1;
+
+    // Protect user-provided values when inserting HTML
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, function(char) {
+        const characters = {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        };
+        return characters[char];
+      });
+    }
+
+    // Display users in table
+    function displayUsers() {
+      const table = document.getElementById("userTable");
+      const search = document.getElementById("searchInput")
+        .value.toLowerCase().trim();
+
+      table.innerHTML = "";
+
+      users.forEach(function(user, index) {
+        if (
+          !user.name.toLowerCase().includes(search) &&
+          !user.role.toLowerCase().includes(search)
+        ) {
+          return;
+        }
+
+        const statusClass =
+          user.status === "Active" ? "active" : "inactive";
+
+        const actionText =
+          user.status === "Active" ? "Deactivate" : "Activate";
+
+        const row = `
+          <tr>
+            <td>${escapeHTML(user.id)}</td>
+            <td>${escapeHTML(user.name)}</td>
+            <td>${escapeHTML(user.role)}</td>
+            <td>${escapeHTML(user.rank)}</td>
+            <td>${escapeHTML(user.department)}</td>
+            <td>
+                <button class="status ${statusClass}"onclick="toggleStatus(${index})"title="Click to change status">
+                ${escapeHTML(user.status)}
+                </button>
+            </td>
+            <td>
+              <button class="action-btn"
+                onclick="editUser(${index})">Edit</button>
+              |
+              <button class="action-btn"
+                onclick="toggleStatus(${index})">
+                ${actionText}
+              </button>
+            </td>
+          </tr>
+        `;
+
+        table.innerHTML += row;
+      });
+
+      if (table.innerHTML === "") {
+        table.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align:center">
+              No users found
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // Search users
+    function searchUsers() {
+      displayUsers();
+    }
+
+    // Open Add User form
+    function openAddModal() {
+      editingIndex = -1;
+
+      document.getElementById("modalTitle").textContent =
+        "Add New User";
+
+      document.getElementById("userForm").reset();
+
+      document.getElementById("userModal").style.display =
+        "flex";
+    }
+
+    // Open Edit User form
+    function editUser(index) {
+      editingIndex = index;
+
+      const user = users[index];
+
+      document.getElementById("modalTitle").textContent =
+        "Edit User";
+
+      document.getElementById("fullName").value = user.name;
+      document.getElementById("role").value = user.role;
+
+      document.getElementById("rank").value =
+        user.rank === "-" ? "" : user.rank;
+
+      document.getElementById("department").value =
+        user.department;
+
+      document.getElementById("userModal").style.display =
+        "flex";
+    }
+
+    // Save new or edited user
+    function saveUser(event) {
+      event.preventDefault();
+
+      const name = document.getElementById("fullName")
+        .value.trim();
+
+      const role = document.getElementById("role").value;
+      const rank = document.getElementById("rank").value || "-";
+      const department =
+        document.getElementById("department").value;
+
+      if (!name) {
+        alert("Please enter a full name.");
+        return;
+      }
+
+      if (editingIndex === -1) {
+        const nextId = Math.max(
+          0,
+          ...users.map(user => Number(user.id.slice(1)) || 0)
+        ) + 1;
+
+        users.push({
+          id: "U" + String(nextId).padStart(2, "0"),
+          name: name,
+          role: role,
+          rank: rank,
+          department: department,
+          status: "Active"
+        });
+
+        alert("User added successfully!");
+
+      } else {
+        users[editingIndex].name = name;
+        users[editingIndex].role = role;
+        users[editingIndex].rank = rank;
+        users[editingIndex].department = department;
+
+        alert("User updated successfully!");
+      }
+
+      closeModal();
+      displayUsers();
+    }
+
+    // Activate or deactivate user
+    function toggleStatus(index) {
+     if (users[index].status === "Active") {
+        users[index].status = "Inactive";
+     } else {
+        users[index].status = "Active";
+    }
+
+  displayUsers();
+}
+
+    // Close popup
+    function closeModal() {
+      document.getElementById("userModal").style.display =
+        "none";
+    }
+
+    // Initial table load
+    displayUsers();
+  </script>
+
+</body>
+</html>

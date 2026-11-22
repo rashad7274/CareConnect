@@ -1,0 +1,727 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareConnect - SOAP Clinical Notes</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+}
+body {
+  background: #f5f8fa;
+  color: #1e293b;
+}
+header {
+  background: #14365a;
+  color: white;
+  padding: 15px 25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.brand { font-size: 24px; font-weight: bold; }
+.brand span {
+  color: #b9cddd;
+  font-size: 18px;
+  font-weight: normal;
+}
+.doctor-name { font-size: 13px; }
+.container { padding: 25px 30px; }
+h2 {
+  color: #14365a;
+  font-size: 23px;
+  margin-bottom: 18px;
+}
+h3 {
+  color: #14365a;
+  margin-bottom: 15px;
+  font-size: 17px;
+}
+.panel {
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+.patient-banner {
+  background: #e8eff6;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+.banner-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.patient-banner p {
+  margin-top: 12px;
+  color: #334155;
+  font-size: 13px;
+}
+label {
+  display: block;
+  margin-bottom: 7px;
+  color: #475569;
+  font-size: 13px;
+}
+select, textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  padding: 11px;
+  color: #1e293b;
+  font-size: 14px;
+}
+select { max-width: 440px; }
+textarea {
+  resize: vertical;
+  min-height: 160px;
+  line-height: 1.5;
+}
+textarea:focus, select:focus {
+  outline: 1px solid #2b70b8;
+  border-color: #2b70b8;
+}
+textarea:disabled { background: #f1f5f9; }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.form-group { margin-bottom: 5px; }
+.form-group small {
+  display: block;
+  color: #64748b;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.status {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: bold;
+}
+.draft { background: #e2e8f0; color: #334155; }
+.submitted { background: #dbeafe; color: #1d4ed8; }
+.approved { background: #dcfce7; color: #166534; }
+.returned { background: #fef3c7; color: #92400e; }
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.btn {
+  border: none;
+  border-radius: 5px;
+  background: #2b70b8;
+  color: white;
+  padding: 11px 24px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.btn:hover { background: #215a96; }
+.btn-secondary {
+  background: #64748b;
+}
+.btn-secondary:hover { background: #475569; }
+.btn-outline {
+  background: white;
+  color: #14365a;
+  border: 1px solid #cbd5e1;
+}
+.btn-outline:hover { background: #e8eff6; }
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.feedback {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 5px;
+  display: none;
+  font-size: 13px;
+}
+.feedback.success {
+  display: block;
+  color: #166534;
+  background: #dcfce7;
+}
+.feedback.error {
+  display: block;
+  color: #b91c1c;
+  background: #fee2e2;
+}
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid #cbd5e1;
+}
+th { background: #e8eff6; color: #14365a; }
+.empty {
+  text-align: center;
+  color: #64748b;
+  padding: 20px;
+}
+.notice {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 14px;
+}
+@media (max-width: 750px) {
+  header { flex-wrap: wrap; padding: 14px; }
+  .brand { font-size: 19px; }
+  .brand span { font-size: 14px; }
+  .container { padding: 18px 12px; }
+  .form-grid { grid-template-columns: 1fr; gap: 18px; }
+  .actions { flex-direction: column; }
+  .actions .btn { width: 100%; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    CareConnect <span>| Clinical Notes</span>
+  </div>
+  <div class="doctor-name">
+    Dr. Farhana Islam | Medical Officer
+  </div>
+</header>
+
+<main class="container">
+
+  <h2>SOAP Clinical Notes</h2>
+
+  <div class="patient-banner">
+    <div class="banner-row">
+      <div>
+        <label for="patientSelect">Select Patient</label>
+        <select id="patientSelect"></select>
+      </div>
+      <span class="status draft" id="noteStatus">DRAFT</span>
+    </div>
+
+    <p id="patientDetails">Select a patient to begin.</p>
+  </div>
+
+  <section class="panel">
+    <div class="banner-row" style="margin-bottom:20px;">
+      <h3>Clinical Note Entry</h3>
+      <button class="btn btn-outline" id="newNoteBtn">
+        + New Note
+      </button>
+    </div>
+
+    <form id="soapForm" novalidate>
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label for="subjective">
+            1. Subjective (S)
+          </label>
+          <textarea id="subjective" maxlength="2000"
+            placeholder="Patient-reported symptoms, complaints, and history..."></textarea>
+          <small>What the patient reports.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="objective">
+            2. Objective (O)
+          </label>
+          <textarea id="objective" maxlength="2000"
+            placeholder="Vital signs, examination findings, and observations..."></textarea>
+          <small>Measurable findings and clinical observations.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="assessment">
+            3. Assessment (A)
+          </label>
+          <textarea id="assessment" maxlength="2000"
+            placeholder="Clinical assessment and findings..."></textarea>
+          <small>The doctor's clinical assessment.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="plan">
+            4. Plan (P)
+          </label>
+          <textarea id="plan" maxlength="2000"
+            placeholder="Proposed investigations, monitoring, and care plan..."></textarea>
+          <small>Next steps proposed by the doctor.</small>
+        </div>
+
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-outline"
+                id="backBtn">
+          Doctor Dashboard
+        </button>
+
+        <button type="button" class="btn btn-secondary"
+                id="saveDraftBtn">
+          Save Draft
+        </button>
+
+        <button type="submit" class="btn"
+                id="submitBtn">
+          Submit for Review
+        </button>
+      </div>
+
+      <div id="feedback" class="feedback"
+           role="status" aria-live="polite"></div>
+    </form>
+
+    <p class="notice">
+      Demo mode: Submitted notes are locked. Senior review
+      is outside the current UC-01 to UC-07 scope.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h3>My Clinical Notes</h3>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Note ID</th>
+            <th>Patient</th>
+            <th>Author</th>
+            <th>Status</th>
+            <th>Last Updated</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="notesTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// UC-07 frontend prototype.
+// Flask must handle authentication, authorization, note revisions,
+// authoritative storage, and submission for senior review.
+
+const AUTHOR = "Dr. Farhana Islam";
+const NOTES_KEY = "careconnect_uc07_notes";
+const VITALS_KEY = "careconnect_uc05_vitals_B12";
+
+const fields = [
+  "subjective", "objective", "assessment", "plan"
+];
+
+let currentNoteId = null;
+let notes = loadNotes();
+
+function readJSON(key, fallback) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    return data === null ? fallback : data;
+  } catch {
+    return fallback;
+  }
+}
+
+function loadNotes() {
+  const saved = readJSON(NOTES_KEY, []);
+  return Array.isArray(saved) ? saved : [];
+}
+
+function saveAllNotes() {
+  try {
+    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+    return true;
+  } catch {
+    showMessage("Could not save the note in browser storage.", "error");
+    return false;
+  }
+}
+
+function getPatients() {
+  const beds = readJSON("careconnect_medicineBeds", null);
+
+  if (Array.isArray(beds)) {
+    return beds.filter(b => b.patient).map(b => ({
+      bed: b.id,
+      name: b.patient,
+      department: "Medicine"
+    }));
+  }
+
+  // Fictional demonstration records when the admission
+  // page has not yet saved anything.
+  return [
+    {bed:"B12", name:"Rahim Uddin", department:"Medicine"},
+    {bed:"B03", name:"K. Das", department:"Medicine"},
+    {bed:"B06", name:"N. Begum", department:"Medicine"}
+  ];
+}
+
+function selectedPatient() {
+  const bed = document.getElementById("patientSelect").value;
+  return getPatients().find(patient => patient.bed === bed);
+}
+
+function populatePatients() {
+  const select = document.getElementById("patientSelect");
+  const patients = getPatients();
+  select.innerHTML = "";
+
+  patients.forEach(patient => {
+    const option = document.createElement("option");
+    option.value = patient.bed;
+    option.textContent =
+      patient.bed + " | " + patient.name;
+    select.appendChild(option);
+  });
+
+  if (!patients.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No admitted patients";
+    select.appendChild(option);
+  } else if (patients.some(p => p.bed === "B12")) {
+    select.value = "B12";
+  }
+}
+
+function getObjectiveText(patient) {
+  if (!patient) return "";
+
+  if (patient.bed === "B12" &&
+      patient.name === "Rahim Uddin") {
+
+    const defaultVitals = [{
+      temp:38.6, pulse:112, systolic:98, diastolic:62,
+      spo2:93, resp:24, ews:9
+    }];
+
+    const saved = readJSON(VITALS_KEY, defaultVitals);
+    const vital = Array.isArray(saved) ? saved[0] : null;
+
+    if (vital) {
+      return [
+        "Latest recorded vital signs:",
+        "Temperature: " + vital.temp + " °C",
+        "Pulse: " + vital.pulse + " bpm",
+        "Blood pressure: " +
+          vital.systolic + "/" + vital.diastolic + " mmHg",
+        "SpO2: " + vital.spo2 + "%",
+        "Respiratory rate: " + vital.resp + "/min",
+        "Demo EWS: " + vital.ews
+      ].join("\n");
+    }
+  }
+
+  return "";
+}
+
+function setStatus(status) {
+  const label = document.getElementById("noteStatus");
+  label.textContent = status.toUpperCase();
+  label.className = "status " + status.toLowerCase();
+}
+
+function showMessage(message, type) {
+  const element = document.getElementById("feedback");
+  element.textContent = message;
+  element.className = "feedback " + type;
+}
+
+function clearMessage() {
+  document.getElementById("feedback").className = "feedback";
+}
+
+function setEditable(editable) {
+  fields.forEach(id => {
+    document.getElementById(id).disabled = !editable;
+  });
+
+  document.getElementById("saveDraftBtn").disabled = !editable;
+  document.getElementById("submitBtn").disabled = !editable;
+}
+
+function collectFields() {
+  const data = {};
+  fields.forEach(id => {
+    data[id] = document.getElementById(id).value.trim();
+  });
+  return data;
+}
+
+function fillFields(note) {
+  fields.forEach(id => {
+    document.getElementById(id).value = note[id] || "";
+  });
+}
+
+function updatePatientDetails() {
+  const patient = selectedPatient();
+  document.getElementById("patientDetails").textContent =
+    patient ?
+      "Bed " + patient.bed +
+      " | " + patient.name +
+      " | Department: " + patient.department +
+      " | Author: " + AUTHOR :
+      "No patient selected.";
+}
+
+function newNote() {
+  currentNoteId = null;
+
+  const patient = selectedPatient();
+
+  fillFields({
+    subjective: "",
+    objective: getObjectiveText(patient),
+    assessment: "",
+    plan: ""
+  });
+
+  setStatus("Draft");
+  setEditable(Boolean(patient));
+  clearMessage();
+  updatePatientDetails();
+}
+
+function validateForSubmission(data) {
+  for (const field of fields) {
+    if (!data[field]) {
+      document.getElementById(field).focus();
+      showMessage(
+        "Please complete all four SOAP sections before submitting.",
+        "error"
+      );
+      return false;
+    }
+
+    if (data[field].length > 2000) {
+      showMessage(
+        "Each SOAP section must be 2,000 characters or less.",
+        "error"
+      );
+      return false;
+    }
+  }
+  return true;
+}
+
+function generateNoteId() {
+  return "N" + Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 6);
+}
+
+function saveNote(status) {
+  const patient = selectedPatient();
+
+  if (!patient) {
+    showMessage("Please select an admitted patient.", "error");
+    return;
+  }
+
+  const data = collectFields();
+
+  if (status === "Submitted" &&
+      !validateForSubmission(data)) {
+    return;
+  }
+
+  let note = notes.find(n => n.id === currentNoteId);
+
+  if (note && (
+    note.author !== AUTHOR ||
+    !["Draft", "Returned"].includes(note.status)
+  )) {
+    showMessage("This note cannot be edited.", "error");
+    return;
+  }
+
+  const now = new Date().toLocaleString();
+
+  if (!note) {
+    note = {
+      id: generateNoteId(),
+      bed: patient.bed,
+      patient: patient.name,
+      author: AUTHOR,
+      status: "Draft",
+      createdAt: now
+    };
+    notes.push(note);
+  }
+
+  Object.assign(note, data, {
+    status: status,
+    updatedAt: now
+  });
+
+  if (!saveAllNotes()) return;
+
+  currentNoteId = note.id;
+  setStatus(status);
+  setEditable(status !== "Submitted");
+  renderNotes();
+
+  if (status === "Draft") {
+    showMessage("Draft saved in this browser.", "success");
+  } else {
+    showMessage(
+      "Note submitted and locked (demo). " +
+      "Senior review is not implemented yet.",
+      "success"
+    );
+  }
+}
+
+function openNote(id) {
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+
+  const select = document.getElementById("patientSelect");
+
+  if (![...select.options].some(o => o.value === note.bed)) {
+    showMessage(
+      "The patient's active admission is not available.",
+      "error"
+    );
+    return;
+  }
+
+  select.value = note.bed;
+  currentNoteId = note.id;
+
+  fillFields(note);
+  setStatus(note.status);
+
+  const editable =
+    note.author === AUTHOR &&
+    ["Draft", "Returned"].includes(note.status);
+
+  setEditable(editable);
+  updatePatientDetails();
+
+  if (note.status === "Returned" && note.reviewComment) {
+    showMessage(
+      "Reviewer feedback: " + note.reviewComment,
+      "error"
+    );
+  } else if (!editable) {
+    showMessage("This note is read-only.", "success");
+  } else {
+    clearMessage();
+  }
+
+  document.querySelector(".patient-banner")
+    .scrollIntoView({behavior:"smooth"});
+}
+
+function renderNotes() {
+  const table = document.getElementById("notesTable");
+  table.innerHTML = "";
+
+  const patient = selectedPatient();
+
+  const filtered = notes.filter(note =>
+    note.author === AUTHOR &&
+    patient &&
+    note.bed === patient.bed &&
+    note.patient === patient.name
+  );
+
+  filtered.slice().reverse().forEach(note => {
+    const row = document.createElement("tr");
+
+    [
+      note.id, note.patient, note.author,
+      note.status, note.updatedAt || note.createdAt
+    ].forEach(value => {
+      const cell = document.createElement("td");
+      cell.textContent = value || "";
+      row.appendChild(cell);
+    });
+
+    const actionCell = document.createElement("td");
+    const button = document.createElement("button");
+
+    button.className = "btn btn-outline";
+    button.textContent =
+      ["Draft", "Returned"].includes(note.status)
+        ? "Edit" : "View";
+
+    button.addEventListener("click", () => openNote(note.id));
+    actionCell.appendChild(button);
+    row.appendChild(actionCell);
+
+    table.appendChild(row);
+  });
+
+  if (!filtered.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "empty";
+    cell.textContent = "No clinical notes for this patient.";
+    row.appendChild(cell);
+    table.appendChild(row);
+  }
+}
+
+document.getElementById("patientSelect")
+  .addEventListener("change", () => {
+    newNote();
+    renderNotes();
+  });
+
+document.getElementById("newNoteBtn")
+  .addEventListener("click", newNote);
+
+document.getElementById("saveDraftBtn")
+  .addEventListener("click", () => saveNote("Draft"));
+
+document.getElementById("soapForm")
+  .addEventListener("submit", event => {
+    event.preventDefault();
+    saveNote("Submitted");
+  });
+
+document.getElementById("backBtn")
+  .addEventListener("click", () => {
+    window.location.href = "doctor.html";
+  });
+
+populatePatients();
+newNote();
+renderNotes();
+</script>
+
+</body>
+</html>

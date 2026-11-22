@@ -1,0 +1,665 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareConnect - Shift Handover</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+}
+body {
+  background: #f5f8fa;
+  color: #1e293b;
+}
+header {
+  background: #14365a;
+  color: white;
+  padding: 15px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.brand { font-size: 24px; font-weight: bold; }
+.brand span {
+  font-size: 18px;
+  color: #b9cddd;
+  font-weight: normal;
+}
+.user-name { font-size: 13px; }
+.container { padding: 24px 30px; }
+h2 {
+  color: #14365a;
+  font-size: 23px;
+  margin-bottom: 20px;
+}
+h3 {
+  color: #14365a;
+  font-size: 17px;
+  margin-bottom: 15px;
+}
+.panel {
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 20px;
+  margin-bottom: 22px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: end;
+}
+.form-group { min-width: 190px; }
+label {
+  display: block;
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 7px;
+}
+select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  font-size: 14px;
+}
+.btn {
+  border: none;
+  padding: 11px 20px;
+  border-radius: 5px;
+  background: #2b70b8;
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: bold;
+}
+.btn:hover { opacity: .9; }
+.btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.btn-secondary { background: #64748b; }
+.summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+.summary-header p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.stat {
+  background: #e8eff6;
+  padding: 17px;
+  border-radius: 6px;
+}
+.stat span {
+  display: block;
+  font-size: 13px;
+  color: #475569;
+}
+.stat strong {
+  display: block;
+  font-size: 29px;
+  margin-top: 9px;
+  color: #14365a;
+}
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid #cbd5e1;
+  vertical-align: top;
+}
+th {
+  background: #e8eff6;
+  color: #14365a;
+}
+.badge {
+  display: inline-block;
+  border-radius: 15px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: bold;
+}
+.high { background: #c92d30; color: white; }
+.medium { background: #e8a020; color: #222; }
+.low { background: #2e8b60; color: white; }
+.unknown { background: #e2e8f0; color: #475569; }
+.empty {
+  text-align: center;
+  color: #64748b;
+  padding: 25px;
+}
+.notice {
+  background: #f1f5f9;
+  padding: 13px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: #475569;
+  margin-top: 18px;
+  line-height: 1.6;
+}
+.message {
+  font-size: 13px;
+  margin-top: 14px;
+  color: #176a48;
+}
+.history-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.history-row .form-group { flex: 1; }
+[hidden] { display: none !important; }
+
+@media (max-width: 750px) {
+  header { padding: 14px; flex-wrap: wrap; }
+  .brand { font-size: 19px; }
+  .brand span { font-size: 14px; }
+  .container { padding: 18px 12px; }
+  .stats { grid-template-columns: 1fr; }
+  .form-group { flex: 1 1 100%; }
+  .controls .btn { width: 100%; }
+}
+@media print {
+  body { background: white; }
+  header, .controls-panel, .history-panel,
+  #printBtn, #feedback, .notice {
+    display: none !important;
+  }
+  .container { padding: 0; }
+  .panel { border: none; padding: 0; }
+  table { font-size: 11px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    CareConnect <span>| Handover</span>
+  </div>
+  <div class="user-name">
+    Nurse: Sadia Akter
+  </div>
+</header>
+
+<main class="container">
+  <h2>Shift Handover Summary</h2>
+
+  <!-- HANDOVER CONFIGURATION -->
+  <section class="panel controls-panel">
+    <h3>Generate New Summary</h3>
+
+    <div class="controls">
+
+      <div class="form-group">
+        <label for="department">Department</label>
+        <select id="department">
+          <option value="Medicine">Medicine</option>
+          <option value="Surgery">Surgery</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="shift">Shift</label>
+        <select id="shift">
+          <option value="Morning">Morning Shift</option>
+          <option value="Evening">Evening Shift</option>
+          <option value="Night">Night Shift</option>
+        </select>
+      </div>
+
+      <button class="btn" id="generateBtn">
+        Generate Summary
+      </button>
+
+    </div>
+
+    <p id="feedback" class="message" aria-live="polite"></p>
+  </section>
+
+  <!-- GENERATED SUMMARY -->
+  <section class="panel" id="summaryPanel" hidden>
+
+    <div class="summary-header">
+      <div>
+        <h3>Patient Handover Report</h3>
+        <p id="reportDetails"></p>
+      </div>
+
+      <button class="btn btn-secondary" id="printBtn">
+        Print / Save PDF
+      </button>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Active Patients</span>
+        <strong id="patientCount">0</strong>
+      </div>
+      <div class="stat">
+        <span>Patients with High EWS</span>
+        <strong id="criticalCount">0</strong>
+      </div>
+      <div class="stat">
+        <span>Notes Awaiting Approval</span>
+        <strong id="pendingCount">0</strong>
+      </div>
+    </div>
+
+    <h3>Patient Summary</h3>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Bed</th>
+            <th>Patient</th>
+            <th>Latest Vitals</th>
+            <th>EWS</th>
+            <th>Alert Status</th>
+            <th>Recent Approved Note</th>
+            <th>Pending Notes</th>
+          </tr>
+        </thead>
+        <tbody id="summaryTable"></tbody>
+      </table>
+    </div>
+
+    <div class="notice">
+      Prototype limitation: older vital-sign entries contain
+      only a clock time, not a full date. Their 24-hour age
+      cannot be verified. Handover content is for fictional
+      demonstration and must not be used for clinical decisions.
+    </div>
+  </section>
+
+  <!-- PREVIOUS HANDOVERS -->
+  <section class="panel history-panel">
+    <h3>Previous Handover Summaries</h3>
+
+    <div class="history-row">
+      <div class="form-group">
+        <label for="previousSummary">
+          Select Previous Summary
+        </label>
+        <select id="previousSummary">
+          <option value="">No summary selected</option>
+        </select>
+      </div>
+
+      <button class="btn btn-secondary" id="viewPreviousBtn">
+        View Summary
+      </button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// UC-09 frontend demonstration.
+// Final version must get admissions, vitals, notes, alerts,
+// and handovers from Flask/SQLite with server-side permissions.
+
+const HANDOVER_KEY = "careconnect_uc09_handovers";
+const NOTES_KEY = "careconnect_uc07_notes";
+const VITALS_KEY = "careconnect_uc05_vitals_B12";
+const ACK_KEY = "careconnect_uc06_acknowledgements";
+
+const demoPatients = {
+  Medicine: [
+    {bed:"B12", name:"Rahim Uddin"},
+    {bed:"B03", name:"K. Das"},
+    {bed:"B06", name:"N. Begum"}
+  ],
+  Surgery: []
+};
+
+function loadJSON(key, fallback) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    return data === null ? fallback : data;
+  } catch {
+    return fallback;
+  }
+}
+
+function getPatients(department) {
+  const key = department === "Medicine"
+    ? "careconnect_medicineBeds"
+    : "careconnect_surgeryBeds";
+
+  const storedBeds = loadJSON(key, null);
+
+  if (Array.isArray(storedBeds)) {
+    return storedBeds
+      .filter(bed => bed.patient)
+      .map(bed => ({
+        bed: bed.id,
+        name: bed.patient
+      }));
+  }
+
+  // Sample data used only when admission.html has
+  // not saved its own bed board.
+  return demoPatients[department] || [];
+}
+
+function getLatestVitals(patient) {
+  // The previously created UC-05 frontend stores
+  // sample vitals only for Bed B12 / Rahim Uddin.
+  if (patient.bed !== "B12" ||
+      patient.name !== "Rahim Uddin") {
+    return null;
+  }
+
+  const records = loadJSON(VITALS_KEY, []);
+  return Array.isArray(records) ? records[0] || null : null;
+}
+
+function getNotes() {
+  const notes = loadJSON(NOTES_KEY, []);
+  return Array.isArray(notes) ? notes : [];
+}
+
+function getPatientNotes(patient) {
+  return getNotes().filter(note =>
+    note.bed === patient.bed &&
+    note.patient === patient.name
+  );
+}
+
+function within24Hours(value) {
+  if (!value) return false;
+
+  const time = new Date(value).getTime();
+  if (!Number.isFinite(time)) return false;
+
+  const difference = Date.now() - time;
+
+  return difference >= 0 && difference <= 24 * 60 * 60 * 1000;
+}
+
+function getApprovedNote(patient) {
+  const approved = getPatientNotes(patient)
+    .filter(note =>
+      note.status === "Approved" &&
+      within24Hours(note.reviewedAt ||
+        note.updatedAt || note.createdAt)
+    );
+
+  approved.sort((a, b) =>
+    new Date(b.reviewedAt || b.updatedAt).getTime() -
+    new Date(a.reviewedAt || a.updatedAt).getTime()
+  );
+
+  return approved[0] || null;
+}
+
+function getPendingCount(patient) {
+  return getPatientNotes(patient)
+    .filter(note => note.status === "Submitted").length;
+}
+
+function getAlertStatus(patient, vital) {
+  if (!vital || Number(vital.ews) < 7) {
+    return "No high-risk EWS";
+  }
+
+  const alertId = [
+    patient.bed, vital.time, vital.temp,
+    vital.pulse, vital.ews
+  ].join("|");
+
+  const acknowledgements = loadJSON(ACK_KEY, {});
+
+  if (acknowledgements[alertId]) {
+    return "Acknowledged (demo)";
+  }
+
+  return "High EWS - Not acknowledged (demo)";
+}
+
+function getVitalsText(vital) {
+  if (!vital) return "No vitals recorded";
+
+  return (
+    "Temp: " + vital.temp + "°C | " +
+    "Pulse: " + vital.pulse + " | " +
+    "BP: " + vital.systolic + "/" + vital.diastolic +
+    " | SpO2: " + vital.spo2 + "%" +
+    " | RR: " + vital.resp + "/min" +
+    " | Time: " + (vital.time || "Unknown")
+  );
+}
+
+function makePatientRow(patient) {
+  const vital = getLatestVitals(patient);
+  const approved = getApprovedNote(patient);
+
+  const numericEws = vital ? Number(vital.ews) : NaN;
+  const ews = Number.isFinite(numericEws) ?
+    numericEws : null;
+
+  return {
+    bed: patient.bed,
+    name: patient.name,
+    vitals: getVitalsText(vital),
+    ews: ews,
+    alert: getAlertStatus(patient, vital),
+    approvedNote: approved
+      ? (approved.assessment || "Approved note available")
+      : "No approved note in last 24h",
+    pending: getPendingCount(patient)
+  };
+}
+
+function generateSummary() {
+  const department = document.getElementById("department").value;
+  const shift = document.getElementById("shift").value;
+  const patients = getPatients(department);
+  const feedback = document.getElementById("feedback");
+
+  feedback.textContent = "";
+
+  if (patients.length === 0) {
+    feedback.textContent =
+      "No active patients in this department.";
+    document.getElementById("summaryPanel").hidden = true;
+    return;
+  }
+
+  const rows = patients.map(makePatientRow);
+
+  // Highest EWS first; patients with no score come last.
+  rows.sort((a, b) =>
+    (b.ews ?? -1) - (a.ews ?? -1)
+  );
+
+  const summary = {
+    id: "H" + Date.now(),
+    department: department,
+    shift: shift,
+    createdBy: "Sadia Akter",
+    generatedAt: new Date().toISOString(),
+    rows: rows
+  };
+
+  const histories = loadJSON(HANDOVER_KEY, []);
+  const history = Array.isArray(histories) ? histories : [];
+  history.unshift(summary);
+
+  try {
+    localStorage.setItem(
+      HANDOVER_KEY,
+      JSON.stringify(history)
+    );
+  } catch {
+    feedback.textContent =
+      "Unable to save the summary in browser storage.";
+    return;
+  }
+
+  displaySummary(summary);
+  populateHistory();
+
+  feedback.textContent =
+    "Handover summary generated and saved in this browser.";
+}
+
+function addTextCell(row, value) {
+  const td = document.createElement("td");
+  td.textContent = String(value ?? "");
+  row.appendChild(td);
+  return td;
+}
+
+function addEwsCell(row, score) {
+  const cell = document.createElement("td");
+  const badge = document.createElement("span");
+
+  badge.className = "badge";
+
+  if (score === null) {
+    badge.textContent = "NO DATA";
+    badge.classList.add("unknown");
+  } else if (score >= 7) {
+    badge.textContent = score + " HIGH";
+    badge.classList.add("high");
+  } else if (score >= 5) {
+    badge.textContent = score + " MEDIUM";
+    badge.classList.add("medium");
+  } else {
+    badge.textContent = score + " LOW";
+    badge.classList.add("low");
+  }
+
+  cell.appendChild(badge);
+  row.appendChild(cell);
+}
+
+function displaySummary(summary) {
+  const panel = document.getElementById("summaryPanel");
+  panel.hidden = false;
+
+  document.getElementById("reportDetails").textContent =
+    "Department: " + summary.department +
+    " | Shift: " + summary.shift +
+    " | Generated: " +
+    new Date(summary.generatedAt).toLocaleString() +
+    " | Prepared by: " + summary.createdBy;
+
+  const rows = summary.rows;
+
+  document.getElementById("patientCount").textContent =
+    rows.length;
+
+  document.getElementById("criticalCount").textContent =
+    rows.filter(r => r.ews !== null && r.ews >= 7).length;
+
+  document.getElementById("pendingCount").textContent =
+    rows.reduce((total, row) => total + row.pending, 0);
+
+  const table = document.getElementById("summaryTable");
+  table.innerHTML = "";
+
+  rows.forEach(patient => {
+    const tr = document.createElement("tr");
+
+    addTextCell(tr, patient.bed);
+    addTextCell(tr, patient.name);
+    addTextCell(tr, patient.vitals);
+    addEwsCell(tr, patient.ews);
+    addTextCell(tr, patient.alert);
+    addTextCell(tr, patient.approvedNote);
+    addTextCell(tr, patient.pending);
+
+    table.appendChild(tr);
+  });
+
+  panel.scrollIntoView({behavior:"smooth"});
+}
+
+function populateHistory() {
+  const select = document.getElementById("previousSummary");
+  const histories = loadJSON(HANDOVER_KEY, []);
+  const history = Array.isArray(histories) ? histories : [];
+
+  select.innerHTML = "";
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Select a previous summary";
+  select.appendChild(placeholder);
+
+  history.forEach(summary => {
+    const option = document.createElement("option");
+    option.value = summary.id;
+
+    option.textContent =
+      summary.department + " | " +
+      summary.shift + " | " +
+      new Date(summary.generatedAt).toLocaleString();
+
+    select.appendChild(option);
+  });
+}
+
+function viewPreviousSummary() {
+  const id = document.getElementById("previousSummary").value;
+  const histories = loadJSON(HANDOVER_KEY, []);
+  const history = Array.isArray(histories) ? histories : [];
+
+  const summary = history.find(item => item.id === id);
+
+  if (!summary) {
+    document.getElementById("feedback").textContent =
+      "Please select a previous summary.";
+    return;
+  }
+
+  displaySummary(summary);
+}
+
+document.getElementById("generateBtn")
+  .addEventListener("click", generateSummary);
+
+document.getElementById("viewPreviousBtn")
+  .addEventListener("click", viewPreviousSummary);
+
+document.getElementById("printBtn")
+  .addEventListener("click", () => window.print());
+
+populateHistory();
+</script>
+
+</body>
+</html>
