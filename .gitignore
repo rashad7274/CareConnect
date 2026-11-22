@@ -1,0 +1,10 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local SQLite database (recreate with: python seed.py)
+instance/
+
+# Local-only notes
+docs/
