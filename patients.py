@@ -7,6 +7,7 @@ CRUD:
           GET  /api/patients/<id>
   Update  PUT  /api/patients/<id>                correct name, age, gender, diagnosis, doctor
           POST /api/patients/<id>/transfer       move to another free bed in the same ward
+          PUT  /api/departments/<name>/beds      Admin: set how many beds a ward has
   Delete  POST /api/patients/<id>/discharge      soft delete: status becomes Discharged
 
 Patients are never hard-deleted: their vitals, notes and reviews must stay linked.
@@ -19,10 +20,11 @@ from flask import Blueprint, g, jsonify, request
 
 from auth import login_required, role_required
 from db import get_db
+from departments import is_clinical
+from ews import HIGH_RISK
 
 bp = Blueprint("patients", __name__)
 
-DEPARTMENTS = ("Medicine", "Surgery")
 GENDERS = ("Male", "Female", "Other")
 STATUSES = ("Admitted", "Discharged")
 EDITOR_ROLES = ("Admin", "Nurse")
@@ -46,8 +48,8 @@ def fetch_patient(patient_id):
 
 def department_arg():
     department = request.args.get("department")
-    if department is not None and department not in DEPARTMENTS:
-        raise ValidationError("Department must be Medicine or Surgery.")
+    if department is not None and not is_clinical(department):
+        raise ValidationError("Unknown department.")
     return department
 
 
@@ -105,8 +107,8 @@ def clean_details(data, department):
 def free_bed(bed_id, department):
     """Return an error message if the bed cannot take a new patient, else None."""
     db = get_db()
-    bed = db.execute("SELECT department FROM beds WHERE id = ?", (bed_id,)).fetchone()
-    if bed is None:
+    bed = db.execute("SELECT department, is_active FROM beds WHERE id = ?", (bed_id,)).fetchone()
+    if bed is None or not bed["is_active"]:
         return "That bed does not exist."
     if bed["department"] != department:
         return f"Bed {bed_id} is not in the {department} ward."
@@ -133,7 +135,7 @@ def list_beds():
         """SELECT b.id, b.department, p.id AS patient_id, p.full_name AS patient_name
            FROM beds b
            LEFT JOIN patients p ON p.bed_id = b.id AND p.status = 'Admitted'
-           WHERE (:department IS NULL OR b.department = :department)
+           WHERE b.is_active = 1 AND (:department IS NULL OR b.department = :department)
            ORDER BY b.id""",
         {"department": department},
     ).fetchall()
@@ -165,7 +167,8 @@ def list_patients():
         PATIENT_SELECT
         + """ WHERE p.status = :status
                 AND (:department IS NULL OR p.department = :department)
-              ORDER BY p.bed_id""",
+              ORDER BY CASE WHEN :status = 'Discharged' THEN p.discharged_at END DESC, p.bed_id
+              LIMIT 200""",
         {"status": status, "department": department},
     ).fetchall()
     return jsonify(patients=[dict(row) for row in rows])
@@ -177,7 +180,18 @@ def get_patient(patient_id):
     patient = fetch_patient(patient_id)
     if patient is None:
         return jsonify(error="Patient not found."), 404
-    return jsonify(patient=dict(patient))
+    result = dict(patient)
+    # Shown before a discharge, so nothing is closed without the user knowing.
+    db = get_db()
+    result["open_alerts"] = db.execute(
+        """SELECT COUNT(*) FROM vitals v LEFT JOIN alert_acks a ON a.vital_id = v.id
+           WHERE v.patient_id = ? AND v.ews >= ? AND a.id IS NULL""",
+        (patient_id, HIGH_RISK),
+    ).fetchone()[0]
+    result["pending_notes"] = db.execute(
+        "SELECT COUNT(*) FROM soap_notes WHERE patient_id = ? AND status = 'Submitted'", (patient_id,)
+    ).fetchone()[0]
+    return jsonify(patient=result)
 
 
 # --- CREATE ------------------------------------------------------------------
@@ -187,8 +201,8 @@ def get_patient(patient_id):
 def admit_patient():
     data = request.get_json(silent=True) or {}
     department = data.get("department")
-    if department not in DEPARTMENTS:
-        raise ValidationError("Department must be Medicine or Surgery.")
+    if not is_clinical(department):
+        raise ValidationError("Please choose a clinical department.")
     details = clean_details(data, department)
 
     bed_id = str(data.get("bed_id", "")).strip().upper()
@@ -297,3 +311,106 @@ def discharge_patient(patient_id):
     )
     db.commit()
     return jsonify(patient=dict(fetch_patient(patient_id)))
+
+
+# --- BED CAPACITY (Admin) ----------------------------------------------------
+# A ward's size is changed by setting its bed count. Adding beds first brings back
+# beds removed earlier (same ids), then creates new ones after the highest number.
+# Removing beds takes the highest-numbered FREE beds; occupied beds are never removed.
+# Removed beds are only marked inactive, because past patients and transfers refer to them.
+
+MAX_BEDS_PER_WARD = 99  # Bed ids are the prefix plus two digits (B01-B99).
+
+
+def ward_capacity(db, department):
+    return db.execute(
+        """SELECT d.name AS department, d.bed_prefix,
+                  COUNT(b.id) AS beds,
+                  COUNT(p.id) AS occupied
+           FROM departments d
+           LEFT JOIN beds b ON b.department = d.name AND b.is_active = 1
+           LEFT JOIN patients p ON p.bed_id = b.id AND p.status = 'Admitted'
+           WHERE d.name = ?
+           GROUP BY d.name""",
+        (department,),
+    ).fetchone()
+
+
+def capacity_json(row):
+    data = dict(row)
+    data["free"] = data["beds"] - data["occupied"]
+    return data
+
+
+@bp.get("/api/bed-capacity")
+@role_required("Admin")
+def list_bed_capacity():
+    db = get_db()
+    names = [row["name"] for row in db.execute(
+        "SELECT name FROM departments WHERE is_clinical = 1 ORDER BY sort_order, name")]
+    return jsonify(wards=[capacity_json(ward_capacity(db, name)) for name in names],
+                   max_beds=MAX_BEDS_PER_WARD)
+
+
+@bp.put("/api/departments/<department>/beds")
+@role_required("Admin")
+def set_bed_count(department):
+    if not is_clinical(department):
+        return jsonify(error="Only clinical departments have beds."), 404
+
+    count = (request.get_json(silent=True) or {}).get("count")
+    if isinstance(count, bool) or not isinstance(count, int):
+        return jsonify(error="Bed count must be a whole number."), 400
+    if not 0 <= count <= MAX_BEDS_PER_WARD:
+        return jsonify(error=f"Bed count must be between 0 and {MAX_BEDS_PER_WARD}."), 400
+
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")  # No admission can slip in while beds are being removed.
+    try:
+        ward = ward_capacity(db, department)
+        change = count - ward["beds"]
+
+        if change < 0:
+            if count < ward["occupied"]:
+                db.rollback()
+                return jsonify(
+                    error=f"{department} has {ward['occupied']} occupied bed(s). "
+                          f"Discharge or transfer patients before going below {ward['occupied']}."
+                ), 409
+            free = db.execute(
+                """SELECT b.id FROM beds b
+                   WHERE b.department = ? AND b.is_active = 1
+                     AND NOT EXISTS (SELECT 1 FROM patients p
+                                     WHERE p.bed_id = b.id AND p.status = 'Admitted')
+                   ORDER BY b.id DESC LIMIT ?""",
+                (department, -change),
+            ).fetchall()
+            db.executemany("UPDATE beds SET is_active = 0 WHERE id = ?",
+                           [(row["id"],) for row in free])
+
+        elif change > 0:
+            removed = db.execute(
+                "SELECT id FROM beds WHERE department = ? AND is_active = 0 ORDER BY id LIMIT ?",
+                (department, change),
+            ).fetchall()
+            db.executemany("UPDATE beds SET is_active = 1 WHERE id = ?",
+                           [(row["id"],) for row in removed])
+            prefix = ward["bed_prefix"]
+            numbers = [int(row["id"][len(prefix):]) for row in db.execute(
+                "SELECT id FROM beds WHERE department = ?", (department,))
+                if row["id"][len(prefix):].isdigit()]
+            next_number = max(numbers, default=0) + 1
+            for _ in range(change - len(removed)):
+                if next_number > MAX_BEDS_PER_WARD:
+                    db.rollback()
+                    return jsonify(error=f"No more bed numbers are available in {department}."), 409
+                db.execute("INSERT INTO beds (id, department) VALUES (?, ?)",
+                           (f"{prefix}{next_number:02d}", department))
+                next_number += 1
+
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return jsonify(ward=capacity_json(ward_capacity(db, department)))

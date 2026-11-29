@@ -72,7 +72,7 @@ class PatientTestCase(CareConnectTestCase):
         self.assertTrue(all(bed["id"].startswith("S") and not bed["patient_id"] for bed in surgery))
 
     def test_bad_department_filter(self):
-        self.assertEqual(self.client.get("/api/beds?department=Cardiology").status_code, 400)
+        self.assertEqual(self.client.get("/api/beds?department=Dermatology").status_code, 400)
 
     def test_doctor_list_only_active_doctors_of_ward(self):
         doctors = self.client.get("/api/doctors?department=Medicine").get_json()["doctors"]
@@ -149,7 +149,7 @@ class PatientTestCase(CareConnectTestCase):
             "age text": {"age": "old"},
             "bad gender": {"gender": "Unknown"},
             "no diagnosis": {"diagnosis": ""},
-            "bad department": {"department": "Cardiology"},
+            "bad department": {"department": "Dermatology"},
         }
         for name, changes in cases.items():
             with self.subTest(name):

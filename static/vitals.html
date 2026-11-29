@@ -1,157 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <link rel="icon" href="data:,">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CareConnect - Record Vital Signs</title>
-  <style>
-    :root {
-      --navy: #17385e;
-      --page: #f7f9fc;
-      --border: #cbd8e7;
-      --text: #252c39;
-      --muted: #516078;
-      --blue: #2d70b7;
-      --red: #c93034;
-      --amber: #b86c0c;
-      --green: #237b50;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--page);
-      color: var(--text);
-      font-family: Arial, Helvetica, sans-serif;
-    }
-
-    .header {
-      height: 56px;
-      background: var(--navy);
-      color: #fff;
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand { font-size: 24px; font-weight: 700; white-space: nowrap; }
-    .brand span { color: #b8cee2; font-size: 18px; font-weight: 400; }
-    .nurse-name { color: #e5edf7; font-size: 14px; white-space: nowrap; }
-
-    .container { padding: 21px 30px 35px; max-width: 1500px; margin: auto; }
-    h1 { margin: 0 0 6px; color: var(--navy); font-size: 22px; line-height: 1.2; }
-
-    .patient-banner {
-      background: #eaf0f7;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 19px 20px;
-      min-height: 62px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: .15px;
-    }
-
-    .patient-banner .separator { font-weight: 400; color: #273244; margin: 0 2px; }
-    .main-grid { display: grid; grid-template-columns: 1.64fr 1fr; gap: 28px; margin-top: 18px; }
-
-    .panel {
-      min-width: 0;
-      height: 302px;
-      border: 2px solid #d1dce9;
-      border-radius: 6px;
-      background: #fff;
-    }
-
-    .vitals-panel { padding: 23px; }
-    .vitals-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; row-gap: 38px; }
-    .field label { display: block; margin: 0 0 5px; color: var(--muted); font-size: 13px; letter-spacing: .2px; }
-    .field input {
-      width: 100%; height: 36px; padding: 6px 10px;
-      border: 2px solid #d7e0ea; border-radius: 6px;
-      color: #354158; background: #fff; font: 14px Arial, sans-serif;
-      outline: none;
-    }
-    .field input:focus { border-color: var(--blue); }
-    .field input[aria-invalid="true"] { border-color: var(--red); }
-    .field .field-error { display: none; margin-top: 4px; color: var(--red); font-size: 11px; }
-    .field input[aria-invalid="true"] + .field-error { display: block; }
-
-    .save-btn {
-      width: 201px; height: 38px; margin-top: 53px;
-      border: 0; border-radius: 6px;
-      background: var(--blue); color: white; font-weight: 700; font-size: 14px;
-      cursor: pointer;
-    }
-    .save-btn:hover { background: #245e9c; }
-    .save-btn:focus-visible { outline: 3px solid #9ac3f2; outline-offset: 2px; }
-
-    .score-panel { text-align: center; padding: 23px 16px 16px; }
-    .score-panel h2 { margin: 0; color: var(--navy); font-size: 17px; line-height: 1.3; }
-    .score-number { margin: 27px 0 30px; font-size: 78px; line-height: 1; font-weight: 700; color: var(--red); }
-    .risk-badge {
-      display: inline-block; border-radius: 14px; padding: 5px 10px 4px;
-      background: var(--red); color: #fff; font-size: 12px; line-height: 1.3; font-weight: 700;
-    }
-    .risk-message { margin: 27px 0 0; color: var(--muted); font-size: 13px; }
-    .score-panel.low .score-number { color: var(--green); }
-    .score-panel.low .risk-badge { background: var(--green); }
-    .score-panel.medium .score-number { color: var(--amber); }
-    .score-panel.medium .risk-badge { background: var(--amber); }
-    .score-panel.high .score-number { color: var(--red); }
-    .score-panel.high .risk-badge { background: var(--red); }
-
-    .recent { margin-top: 26px; }
-    .recent h2 { color: var(--navy); font-size: 18px; margin: 0 0 10px; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; border: 2px solid #d3deeb; background: #fff; }
-    th, td { text-align: left; height: 34px; padding: 7px 9px; border-bottom: 2px solid #d3deeb; }
-    th { background: #e9f0f7; color: var(--navy); font-weight: 700; }
-    tr:last-child td { border-bottom: 0; }
-
-    .feedback { display: none; margin-top: 12px; padding: 10px 13px; border-radius: 5px; font-size: 13px; }
-    .feedback.visible { display: block; }
-    .feedback.success { background: #e9f7ef; color: #18673c; border: 1px solid #b4dfc5; }
-    .feedback.error { background: #ffeded; color: #ac2529; border: 1px solid #f0bcbe; }
-    .prototype-note { margin: 12px 0 0; font-size: 12px; color: #68758a; }
-
-    @media (max-width: 1000px) {
-      .main-grid { grid-template-columns: 1fr; gap: 18px; }
-      .panel { height: auto; min-height: 260px; }
-      .score-panel { min-height: 280px; }
-      .save-btn { margin-top: 40px; }
-    }
-    @media (max-width: 640px) {
-      .header { padding: 0 14px; }
-      .brand { font-size: 18px; }
-      .brand span { font-size: 14px; }
-      .nurse-name { font-size: 11px; }
-      .container { padding: 20px 14px; }
-      .patient-banner { padding: 14px; font-size: 13px; gap: 7px; }
-      .vitals-panel { padding: 18px; }
-      .vitals-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; gap: 20px 12px; }
-      .save-btn { width: 100%; margin-top: 28px; }
-      table { min-width: 710px; }
-    }
-    @media (max-width: 370px) {
-      .vitals-fields { grid-template-columns: 1fr; }
-      .header { gap: 6px; }
-      .brand { font-size: 16px; }
-      .brand span { font-size: 12px; }
-    }
-  </style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body class="page-vitals">
   <header class="header">
-    <div class="brand">CareConnect <span>| Nursing</span></div>
+    <div class="brand">CareConnect <span>Vital Signs</span></div>
     <div class="nurse-name" id="currentUser"></div>
   </header>
 
@@ -159,11 +17,17 @@
     <h1>Record Vital Signs</h1>
 
     <section class="patient-banner" aria-label="Selected patient">
-      <span>Bed B12</span><span class="separator">|</span>
-      <span>Rahim Uddin, 54, Male</span><span class="separator">|</span>
-      <span>Medicine</span><span class="separator">|</span>
-      <span>Dr. Anwar Rahman</span>
+      <label for="deptSelect">Department</label>
+      <select id="deptSelect"></select>
+      <label for="patientSelect">Patient</label>
+      <select id="patientSelect" disabled>
+        <option value="">Loading patients…</option>
+      </select>
+      <span class="patient-details" id="patientDetails"></span>
+      <span class="last-reading" id="lastReading"></span>
     </section>
+
+    <p class="view-only" id="viewOnly" hidden></p>
 
     <div class="main-grid">
       <section class="panel vitals-panel" aria-label="Vital signs form">
@@ -171,44 +35,51 @@
           <div class="vitals-fields">
             <div class="field">
               <label for="temperature">Temperature (°C)</label>
-              <input id="temperature" type="number" min="25" max="45" step="0.1" value="38.6" required />
+              <input id="temperature" type="number" min="25" max="45" step="0.1" required />
               <span class="field-error">Enter a temperature between 25 and 45°C.</span>
+              <small class="range-hint">Normal 36.1–38.0</small>
             </div>
             <div class="field">
               <label for="pulse">Pulse (bpm)</label>
-              <input id="pulse" type="number" min="20" max="250" step="1" value="112" required />
+              <input id="pulse" type="number" min="20" max="250" step="1" required />
               <span class="field-error">Enter a pulse between 20 and 250.</span>
+              <small class="range-hint">Normal 51–90</small>
             </div>
             <div class="field">
               <label for="systolic">Systolic BP (mmHg)</label>
-              <input id="systolic" type="number" min="40" max="300" step="1" value="98" required />
+              <input id="systolic" type="number" min="40" max="300" step="1" required />
               <span class="field-error">Enter a valid systolic pressure.</span>
+              <small class="range-hint">Normal 111–219</small>
             </div>
             <div class="field">
               <label for="diastolic">Diastolic BP (mmHg)</label>
-              <input id="diastolic" type="number" min="20" max="200" step="1" value="62" required />
+              <input id="diastolic" type="number" min="20" max="200" step="1" required />
               <span class="field-error">It must be lower than systolic BP.</span>
+              <small class="range-hint">Lower than systolic</small>
             </div>
             <div class="field">
               <label for="spo2">SpO2 (%)</label>
-              <input id="spo2" type="number" min="0" max="100" step="1" value="93" required />
+              <input id="spo2" type="number" min="0" max="100" step="1" required />
               <span class="field-error">Enter a percentage between 0 and 100.</span>
+              <small class="range-hint">Normal ≥ 96</small>
             </div>
             <div class="field">
               <label for="respRate">Respiratory rate (/min)</label>
-              <input id="respRate" type="number" min="1" max="70" step="1" value="24" required />
+              <input id="respRate" type="number" min="1" max="70" step="1" required />
               <span class="field-error">Enter a respiratory rate between 1 and 70.</span>
+              <small class="range-hint">Normal 12–20</small>
             </div>
           </div>
-          <button class="save-btn" type="submit">Save vitals</button>
+          <button class="save-btn" id="saveBtn" type="submit">Save vitals</button>
         </form>
       </section>
 
       <section class="panel score-panel high" id="scorePanel" aria-live="polite">
         <h2>Early Warning Score</h2>
-        <div class="score-number" id="scoreNumber">9</div>
-        <span class="risk-badge" id="riskBadge">HIGH RISK</span>
-        <p class="risk-message" id="riskMessage">Critical alert will be sent to doctors</p>
+        <div class="score-number" id="scoreNumber">–</div>
+        <span class="risk-badge" id="riskBadge">CHECK INPUT</span>
+        <p class="risk-message" id="riskMessage">Enter valid vital signs to preview a score</p>
+        <p class="score-breakdown" id="scoreBreakdown"></p>
       </section>
     </div>
 
@@ -233,34 +104,29 @@
           <tbody id="recentEntries"></tbody>
         </table>
       </div>
-      <p class="prototype-note">Frontend prototype using fictional data. Scores are demo previews only; no doctor alerts are sent. A backend must calculate and save authoritative EWS values before clinical use.</p>
+      <p class="prototype-note">Fictional demo data. The score above is a live preview; the saved EWS is calculated by the server. EWS thresholds are a demonstration only, not a validated clinical score.</p>
     </section>
   </main>
 
+  <script src="js/ui.js"></script>
   <script src="js/auth.js"></script>
   <script>
-    // UC-05 frontend demonstration only. In the finished Flask application,
-    // the server must validate vitals, calculate EWS, store records, and trigger alerts.
-    const STORAGE_KEY = "careconnect_uc05_vitals_B12";
-    const nurseName = "S. Akter";
-    const seedEntries = [
-      {time: "09:40", temp: 38.6, pulse: 112, systolic: 98, diastolic: 62, spo2: 93, resp: 24, ews: 9, by: "S. Akter"},
-      {time: "06:10", temp: 37.9, pulse: 98, systolic: 118, diastolic: 76, spo2: 95, resp: 20, ews: 2, by: "S. Akter"},
-      {time: "22:05", temp: 37.2, pulse: 88, systolic: 122, diastolic: 80, spo2: 97, resp: 18, ews: 0, by: "M. Rahman"}
-    ];
-
-    function getSavedEntries() {
-      try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        const parsed = stored ? JSON.parse(stored) : null;
-        return Array.isArray(parsed) ? parsed : seedEntries.slice();
-      } catch (_) {
-        return seedEntries.slice();
-      }
-    }
-
-    let entries = getSavedEntries();
+    // UC-05: vitals are loaded from and saved to the server (/api/patients/<id>/vitals).
+    // The score shown while typing is only a preview; the saved EWS comes from the server.
     const fieldIds = ["temperature", "pulse", "systolic", "diastolic", "spo2", "respRate"];
+    const ranges = {
+      temperature: [25, 45], pulse: [20, 250], systolic: [40, 300],
+      diastolic: [20, 200], spo2: [0, 100], respRate: [1, 70]
+    };
+
+    let currentUser = null;
+    let viewDept = null;   // department whose patients are listed (default: the user's own)
+
+    function ownDepartment() {
+      return viewDept === currentUser.department;
+    }
+    let patients = [];
+    let selected = null;
 
     function collectVitals() {
       const result = {};
@@ -272,10 +138,6 @@
     }
 
     function validateVitals(values, showErrors) {
-      const ranges = {
-        temperature: [25,45], pulse: [20,250], systolic: [40,300],
-        diastolic: [20,200], spo2: [0,100], respRate: [1,70]
-      };
       let valid = true;
       for (const id of fieldIds) {
         const input = document.getElementById(id);
@@ -289,8 +151,17 @@
       return valid;
     }
 
-    // The simplified five-parameter NEWS-style thresholds from the CareConnect SRS.
-    // This is intentionally NOT presented as a validated clinical NEWS2 score.
+    // Preview only - mirrors ews.calculate_ews on the server (demo thresholds, not validated NEWS2).
+    function ewsParts(v) {
+      return {
+        "Resp": v.respRate <= 8 ? 3 : v.respRate <= 11 ? 1 : v.respRate <= 20 ? 0 : v.respRate <= 24 ? 2 : 3,
+        "SpO2": v.spo2 <= 91 ? 3 : v.spo2 <= 93 ? 2 : v.spo2 <= 95 ? 1 : 0,
+        "BP": v.systolic <= 90 ? 3 : v.systolic <= 100 ? 2 : v.systolic <= 110 ? 1 : v.systolic <= 219 ? 0 : 3,
+        "Pulse": v.pulse <= 40 ? 3 : v.pulse <= 50 ? 1 : v.pulse <= 90 ? 0 : v.pulse <= 110 ? 1 : v.pulse <= 130 ? 2 : 3,
+        "Temp": v.temperature <= 35 ? 3 : v.temperature <= 36 ? 1 : v.temperature <= 38 ? 0 : v.temperature <= 39 ? 1 : 2
+      };
+    }
+
     function calculateDemoEws(v) {
       const respiratory = v.respRate <= 8 ? 3 : v.respRate <= 11 ? 1 : v.respRate <= 20 ? 0 : v.respRate <= 24 ? 2 : 3;
       const oxygen = v.spo2 <= 91 ? 3 : v.spo2 <= 93 ? 2 : v.spo2 <= 95 ? 1 : 0;
@@ -300,37 +171,88 @@
       return respiratory + oxygen + systolic + pulse + temp;
     }
 
-    function updateScore() {
-      const v = collectVitals();
-      const valid = validateVitals(v, false);
+    function riskOf(score) {
+      return score >= 7 ? "high" : score >= 5 ? "medium" : "low";
+    }
+
+    function showScore(score) {
       const panel = document.getElementById("scorePanel");
       const number = document.getElementById("scoreNumber");
       const badge = document.getElementById("riskBadge");
       const message = document.getElementById("riskMessage");
       panel.classList.remove("low", "medium", "high");
-      if (!valid) {
+      if (score === null) {
         number.textContent = "–";
         badge.textContent = "CHECK INPUT";
         message.textContent = "Enter valid vital signs to preview a score";
         panel.classList.add("medium");
         return;
       }
-      const score = calculateDemoEws(v);
+      const risk = riskOf(score);
       number.textContent = score;
-      const risk = score >= 7 ? "high" : score >= 5 ? "medium" : "low";
       panel.classList.add(risk);
-      badge.textContent = risk === "high" ? "HIGH RISK" : risk === "medium" ? "MEDIUM RISK" : "LOW RISK";
-      message.textContent = risk === "high" ? "Critical alert will be sent to doctors" :
+      badge.textContent = risk.toUpperCase() + " RISK";
+      message.textContent = risk === "high" ? "Doctors will see a critical alert for this reading" :
         risk === "medium" ? "Monitor the patient closely" : "No high-risk alert at this score";
     }
 
-    function renderEntries() {
+    function updateScore() {
+      const v = collectVitals();
+      const valid = validateVitals(v, false);
+      showScore(valid ? calculateDemoEws(v) : null);
+      const parts = valid ? Object.entries(ewsParts(v)).filter(([, points]) => points > 0) : [];
+      document.getElementById("scoreBreakdown").textContent = !valid ? "" :
+        parts.length ? "Points from: " + parts.map(([name, points]) => `${name} +${points}`).join(" · ")
+                     : "All parameters in the normal range.";
+    }
+
+    function clearForm() {
+      document.getElementById("vitalsForm").reset();
+      fieldIds.forEach(id => document.getElementById(id).removeAttribute("aria-invalid"));
+      updateScore();
+    }
+
+    function showLastReading(vitals) {
+      const target = document.getElementById("lastReading");
+      target.className = "last-reading";
+      if (!selected) { target.textContent = ""; return; }
+      const last = vitals[0];
+      if (!last) {
+        target.textContent = "No vital signs recorded yet for this patient.";
+        target.classList.add("warn");
+        return;
+      }
+      const stale = CareConnect.isStale(last.recorded_at);
+      target.textContent = `Last reading ${CareConnect.ago(last.recorded_at)} by ${last.recorded_by_name}: ` +
+        `EWS ${last.ews} (${last.risk})` + (stale ? " — older than 24 hours, observations are overdue." : "");
+      if (stale || last.risk === "High") target.classList.add("warn");
+    }
+
+    function formatTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return iso;
+      return new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false
+      }).format(date);
+    }
+
+    function renderEntries(vitals) {
       const body = document.getElementById("recentEntries");
       body.replaceChildren();
-      entries.slice(0, 10).forEach(entry => {
+      if (!vitals.length) {
         const row = document.createElement("tr");
-        const cells = [entry.time, entry.temp, entry.pulse, `${entry.systolic}/${entry.diastolic}`,
-          entry.spo2, entry.resp, entry.ews, entry.by];
+        row.className = "empty-row";
+        const td = document.createElement("td");
+        td.colSpan = 8;
+        td.textContent = selected ? "No vital signs recorded for this patient yet." : "Select a patient.";
+        row.appendChild(td);
+        body.appendChild(row);
+        return;
+      }
+      vitals.forEach(v => {
+        const row = document.createElement("tr");
+        const cells = [formatTime(v.recorded_at), CareConnect.temp(v.temperature), v.pulse, `${v.systolic}/${v.diastolic}`,
+          v.spo2, v.resp_rate, `${v.ews} (${v.risk})`, v.recorded_by_name];
         cells.forEach(value => {
           const td = document.createElement("td");
           td.textContent = String(value);
@@ -346,8 +268,94 @@
       feedback.className = `feedback visible ${type}`;
     }
 
-    document.getElementById("vitalsForm").addEventListener("submit", event => {
+    function clearNotice() {
+      document.getElementById("feedback").className = "feedback";
+    }
+
+    function showPatientDetails(patient) {
+      const target = document.getElementById("patientDetails");
+      target.replaceChildren();
+      if (!patient) return;
+      const parts = [`Bed ${patient.bed_id}`, `${patient.full_name}, ${patient.age}, ${patient.gender}`,
+        patient.department, patient.attending_doctor];
+      parts.forEach((text, index) => {
+        if (index) {
+          const sep = document.createElement("span");
+          sep.className = "separator";
+          sep.textContent = "|";
+          target.appendChild(sep);
+        }
+        const span = document.createElement("span");
+        span.textContent = text;
+        target.appendChild(span);
+      });
+    }
+
+    async function loadVitals() {
+      if (!selected) { renderEntries([]); showLastReading([]); return; }
+      const patientId = selected.id;
+      try {
+        const data = await CareConnect.api(`/api/patients/${patientId}/vitals`);
+        if (selected && selected.id === patientId) { renderEntries(data.vitals); showLastReading(data.vitals); }
+      } catch (error) {
+        notify(`Could not load vital signs: ${error.message}`, "error");
+      }
+    }
+
+    function selectPatient(id) {
+      const changed = !selected || String(selected.id) !== String(id);
+      selected = patients.find(p => String(p.id) === String(id)) || null;
+      // Values typed for one patient must never be saved for another.
+      if (changed) clearForm();
+      document.getElementById("patientSelect").value = selected ? String(selected.id) : "";
+      document.getElementById("saveBtn").classList.toggle("is-idle", !selected);
+      showPatientDetails(selected);
+      clearNotice();
+      const url = new URL(window.location.href);
+      if (selected) url.searchParams.set("patient", selected.id); else url.searchParams.delete("patient");
+      history.replaceState(null, "", url);
+      loadVitals();
+    }
+
+    async function loadPatients(wanted) {
+      const select = document.getElementById("patientSelect");
+      const data = await CareConnect.api(`/api/patients?department=${encodeURIComponent(viewDept)}&status=Admitted`);
+      patients = data.patients;
+      const viewOnly = document.getElementById("viewOnly");
+      viewOnly.hidden = ownDepartment();
+      viewOnly.textContent = ownDepartment() ? "" :
+        `You are viewing ${viewDept} (read only). Vital signs can only be recorded by ${viewDept} staff.`;
+
+      select.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = patients.length ? "Choose a patient…" : `No admitted ${viewDept} patients`;
+      select.appendChild(placeholder);
+      patients.forEach(p => {
+        const option = document.createElement("option");
+        option.value = String(p.id);
+        option.textContent = `${p.bed_id} – ${p.full_name}`;
+        select.appendChild(option);
+      });
+      select.disabled = !patients.length;
+
+      selectPatient(wanted && patients.some(p => String(p.id) === String(wanted)) ? wanted : "");
+    }
+
+    document.getElementById("patientSelect").addEventListener("change", event => {
+      selectPatient(event.target.value);
+    });
+
+    document.getElementById("vitalsForm").addEventListener("submit", async event => {
       event.preventDefault();
+      if (!selected) {
+        notify("Please choose a patient first.", "error");
+        return;
+      }
+      if (!ownDepartment()) {
+        notify(`View only: you can record vital signs for ${currentUser.department} patients only.`, "error");
+        return;
+      }
       const v = collectVitals();
       if (!validateVitals(v, true)) {
         notify("Please correct the highlighted fields before saving.", "error");
@@ -355,18 +363,31 @@
         return;
       }
 
-      const now = new Date();
-      const time = new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hour12: false}).format(now);
-      const record = {
-        time, temp: v.temperature, pulse: v.pulse, systolic: v.systolic,
-        diastolic: v.diastolic, spo2: v.spo2, resp: v.respRate,
-        ews: calculateDemoEws(v), by: nurseName
-      };
-      entries.unshift(record);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
-      catch (_) { /* Page remains usable when browser storage is unavailable. */ }
-      renderEntries();
-      notify(`Vitals saved in this browser (demo EWS: ${record.ews}). No notification was sent to a doctor.`, "success");
+      const button = document.getElementById("saveBtn");
+      const patient = selected;
+      button.disabled = true;
+      try {
+        const data = await CareConnect.api(`/api/patients/${patient.id}/vitals`, {
+          method: "POST",
+          body: {
+            temperature: v.temperature, pulse: v.pulse, systolic: v.systolic,
+            diastolic: v.diastolic, spo2: v.spo2, resp_rate: v.respRate
+          }
+        });
+        const saved = data.vital;
+        showScore(saved.ews);
+        document.getElementById("vitalsForm").reset();
+        fieldIds.forEach(id => document.getElementById(id).removeAttribute("aria-invalid"));
+        const alertText = saved.risk === "High" ? " Doctors will see a critical alert." : "";
+        notify(`Vitals saved for ${patient.full_name} (Bed ${patient.bed_id}). EWS ${saved.ews} – ${saved.risk} risk.${alertText}`,
+          "success");
+        await loadVitals();
+        CareConnect.refreshBadges();
+      } catch (error) {
+        notify(`Not saved: ${error.message}`, "error");
+      } finally {
+        button.disabled = false;
+      }
     });
 
     fieldIds.forEach(id => {
@@ -376,8 +397,30 @@
       });
     });
 
-    renderEntries();
-    updateScore();
+    CareConnect.ready.then(async user => {
+      currentUser = user;
+      updateScore();
+      renderEntries([]);
+      try {
+        // ?patient=<id> (links from the dashboard) opens that patient's department.
+        const wanted = new URLSearchParams(window.location.search).get("patient");
+        let department = null;
+        if (wanted) {
+          try { department = (await CareConnect.api(`/api/patients/${encodeURIComponent(wanted)}`)).patient.department; }
+          catch (_) { /* unknown patient: fall back to the user's own department */ }
+        }
+        viewDept = await CareConnect.fillDepartments(document.getElementById("deptSelect"), { selected: department });
+        await loadPatients(wanted);
+      } catch (error) {
+        notify(`Could not load patients: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("deptSelect").addEventListener("change", async event => {
+      viewDept = event.target.value;
+      clearNotice();
+      await loadPatients("");
+    });
   </script>
 </body>
 </html>

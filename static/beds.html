@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" href="data:,">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareConnect - Bed Management</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body class="page-admin">
+
+  <header class="header">
+    <div class="brand">
+      CareConnect <span>Administration</span>
+    </div>
+
+    <div class="admin-name" id="currentUser"></div>
+  </header>
+
+  <main class="container">
+
+    <h2>Bed Management</h2>
+    <p class="user-summary" id="bedSummary">
+      Add new beds to a department (for example, newly purchased beds) or remove free beds.
+      New beds get the next numbers (e.g. B21, B22...). Occupied beds are never removed.
+    </p>
+
+    <div id="bedMessage" class="page-message" role="status" aria-live="polite"></div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Ward</th>
+            <th>Bed prefix</th>
+            <th>Beds</th>
+            <th>Occupied</th>
+            <th>Free</th>
+            <th>Add / remove beds</th>
+          </tr>
+        </thead>
+        <tbody id="bedTable"></tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[char]));
+    }
+
+    // BED MANAGEMENT: increase or decrease the number of beds in each ward.
+    let wards = [];
+    let maxBeds = 99;
+
+    function showBedMessage(text, type) {
+      const box = document.getElementById("bedMessage");
+      box.textContent = text;
+      box.className = "page-message " + (text ? type : "");
+    }
+
+    async function loadBeds() {
+      try {
+        const data = await CareConnect.api("/api/bed-capacity");
+        wards = data.wards;
+        maxBeds = data.max_beds;
+        displayBeds();
+      } catch (error) {
+        showBedMessage("Could not load beds: " + error.message, "error");
+      }
+    }
+
+    function displayBeds() {
+      document.getElementById("bedTable").innerHTML = wards.map((ward, index) => {
+        return `
+          <tr>
+            <td>${escapeHTML(ward.department)}</td>
+            <td>${escapeHTML(ward.bed_prefix)}</td>
+            <td><strong>${ward.beds}</strong></td>
+            <td>${ward.occupied}</td>
+            <td>${ward.free}</td>
+            <td>
+              <div class="bed-stepper">
+                <input type="number" id="bedAmount${index}" min="1" max="${maxBeds}" value="1"
+                       aria-label="Number of beds to add or remove in ${escapeHTML(ward.department)}">
+                <button class="save-btn" onclick="changeBeds(${index}, 1)"
+                        ${ward.beds >= maxBeds ? "disabled" : ""}>+ Add</button>
+                <button class="action-btn" onclick="changeBeds(${index}, -1)"
+                        ${ward.free === 0 ? 'disabled title="No free beds to remove"' : ""}>&minus; Remove</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("") || `<tr><td colspan="6" style="text-align:center">No wards found</td></tr>`;
+    }
+
+    // direction: 1 = add new beds (e.g. newly purchased), -1 = remove free beds.
+    async function changeBeds(index, direction) {
+      const ward = wards[index];
+      const amount = Number(document.getElementById("bedAmount" + index).value);
+      if (!Number.isInteger(amount) || amount < 1) {
+        showBedMessage("Enter how many beds to add or remove (a whole number, 1 or more).", "error");
+        return;
+      }
+      if (direction > 0 && ward.beds + amount > maxBeds) {
+        showBedMessage(`${ward.department} can have at most ${maxBeds} beds ` +
+          `(you can add up to ${maxBeds - ward.beds}).`, "error");
+        return;
+      }
+      if (direction < 0 && amount > ward.free) {
+        showBedMessage(`${ward.department} has only ${ward.free} free bed(s). ` +
+          "Occupied beds cannot be removed.", "error");
+        return;
+      }
+      const verb = direction > 0 ? "Add" : "Remove";
+      if (!confirm(`${verb} ${amount} bed(s) ${direction > 0 ? "to" : "from"} ${ward.department}?`)) return;
+
+      try {
+        const result = await CareConnect.api(
+          "/api/departments/" + encodeURIComponent(ward.department) + "/beds",
+          { method: "PUT", body: { count: ward.beds + direction * amount } });
+        showBedMessage(`${amount} bed(s) ${direction > 0 ? "added to" : "removed from"} ` +
+          `${ward.department}. It now has ${result.ward.beds} beds.`, "success");
+        await loadBeds();
+      } catch (error) {
+        showBedMessage(error.message, "error");
+      }
+    }
+
+    CareConnect.ready.then(loadBeds);
+  </script>
+
+</body>
+</html>

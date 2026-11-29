@@ -2,385 +2,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+  <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CareConnect - Admissions</title>
-
-<style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-}
-
-body {
-  background: #f5f8fa;
-  color: #1e293b;
-}
-
-/* Header */
-.header {
-  height: 56px;
-  background: #14365a;
-  color: white;
-  padding: 0 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.brand {
-  font-size: 24px;
-  font-weight: bold;
-}
-
-.brand span {
-  color: #b9cddd;
-  font-size: 18px;
-  font-weight: normal;
-}
-
-.admin-name {
-  font-size: 14px;
-}
-
-/* Main layout */
-.container {
-  padding: 22px 30px;
-}
-
-h2 {
-  color: #14365a;
-  font-size: 23px;
-  margin-bottom: 16px;
-}
-
-.main-layout {
-  display: grid;
-  grid-template-columns: 430px 1fr;
-  gap: 28px;
-}
-
-.panel {
-  background: white;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  padding: 18px 19px;
-  min-height: 650px;
-}
-
-.panel h3 {
-  font-size: 18px;
-  color: #14365a;
-  margin-bottom: 16px;
-}
-
-/* Admission form */
-.form-group {
-  margin-bottom: 15px;
-}
-
-.form-group label {
-  display: block;
-  color: #475569;
-  font-size: 13px;
-  margin-bottom: 5px;
-}
-
-.form-control {
-  width: 100%;
-  padding: 9px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 14px;
-  color: #334155;
-  background: white;
-  outline: none;
-}
-
-.form-control:focus {
-  border-color: #2b70b8;
-}
-
-.form-row {
-  display: flex;
-  gap: 28px;
-}
-
-.form-row .form-group {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Buttons */
-.btn {
-  padding: 11px 22px;
-  border: none;
-  border-radius: 6px;
-  color: white;
-  font-size: 14px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.btn:hover {
-  opacity: 0.9;
-}
-
-.btn-primary {
-  background: #2b70b8;
-}
-
-.btn-transfer {
-  background: #df7d00;
-}
-
-.btn-discharge {
-  background: #c92d30;
-}
-
-.admit-btn {
-  width: 100%;
-  margin-top: 20px;
-}
-
-/* Bed board */
-.bed-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.bed-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 15px 13px;
-  margin-top: 8px;
-}
-
-.bed {
-  min-height: 90px;
-  border-radius: 7px;
-  padding: 11px 10px;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.15s;
-}
-
-.bed:hover {
-  transform: translateY(-2px);
-}
-
-.bed.free {
-  background: #c9f5d9;
-  border: 1px solid #4ade80;
-}
-
-.bed.occupied {
-  background: #ffdddd;
-  border: 1px solid #ff7474;
-}
-
-.bed.selected {
-  outline: 3px solid #2b70b8;
-  outline-offset: 2px;
-}
-
-.bed-number {
-  font-size: 15px;
-  font-weight: bold;
-  margin-bottom: 16px;
-}
-
-.free .bed-number {
-  color: #2e8b60;
-}
-
-.occupied .bed-number {
-  color: #cf292c;
-}
-
-.bed-patient {
-  font-size: 13px;
-  color: #1e293b;
-  overflow-wrap: anywhere;
-}
-
-/* Legend */
-.legend {
-  display: flex;
-  gap: 36px;
-  margin-top: 36px;
-}
-
-.legend-item {
-  color: white;
-  font-size: 12px;
-  font-weight: bold;
-  border-radius: 15px;
-  padding: 5px 10px;
-}
-
-.legend-occupied {
-  background: #cf292c;
-}
-
-.legend-free {
-  background: #2e8b60;
-}
-
-/* Bottom action buttons */
-.board-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 14px;
-  margin-top: auto;
-  padding-top: 30px;
-}
-
-.board-actions .btn {
-  min-width: 150px;
-}
-
-.btn-secondary {
-  background: #64748b;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.form-control:disabled {
-  background: #f1f5f9;
-  color: #94a3b8;
-}
-
-.form-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.form-actions .btn {
-  flex: 1;
-}
-
-.form-hint {
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 4px;
-}
-
-/* Messages */
-.message {
-  display: none;
-  padding: 10px 12px;
-  border-radius: 5px;
-  font-size: 13px;
-  margin-bottom: 14px;
-}
-
-.message.success {
-  display: block;
-  background: #dcfce7;
-  color: #166534;
-}
-
-.message.error {
-  display: block;
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-/* Selected patient details */
-.patient-info {
-  margin-top: 24px;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 14px;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.patient-info strong {
-  color: #14365a;
-}
-
-.transfer-box {
-  display: flex;
-  gap: 10px;
-  align-items: end;
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-
-.transfer-box .form-group {
-  margin: 0;
-  flex: 1;
-  min-width: 140px;
-}
-
-/* Responsive layout */
-@media (max-width: 1050px) {
-  .main-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .panel {
-    min-height: auto;
-  }
-
-  .bed-panel {
-    min-height: 550px;
-  }
-}
-
-@media (max-width: 600px) {
-  .header {
-    padding: 0 12px;
-  }
-
-  .brand {
-    font-size: 18px;
-  }
-
-  .brand span {
-    font-size: 13px;
-  }
-
-  .admin-name {
-    font-size: 11px;
-  }
-
-  .container {
-    padding: 20px 12px;
-  }
-
-  .bed-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .form-row {
-    gap: 12px;
-  }
-
-  .board-actions .btn {
-    min-width: 0;
-    flex: 1;
-  }
-}
-</style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
 
-<body>
+<body class="page-admission">
 
 <!-- Header -->
 <header class="header">
   <div class="brand">
-    CareConnect <span>| Admissions</span>
+    CareConnect <span>Admissions</span>
   </div>
 
   <div class="admin-name" id="currentUser"></div>
@@ -517,12 +151,15 @@ h2 {
         <button class="btn btn-secondary" onclick="hideTransfer()">Cancel</button>
       </div>
 
+      <p class="board-hint" id="boardHint">Click an <strong>occupied</strong> bed to edit, transfer or discharge
+        the patient. Click a <strong>free</strong> bed to admit a new patient into it.</p>
+
       <div class="board-actions">
         <button
           class="btn btn-primary"
           id="editBtn"
           onclick="startEdit()"
-          disabled
+          
         >
           Edit details
         </button>
@@ -531,7 +168,7 @@ h2 {
           class="btn btn-transfer"
           id="transferBtn"
           onclick="showTransfer()"
-          disabled
+          
         >
           Transfer
         </button>
@@ -540,7 +177,7 @@ h2 {
           class="btn btn-discharge"
           id="dischargeBtn"
           onclick="dischargePatient()"
-          disabled
+          
         >
           Discharge
         </button>
@@ -549,9 +186,21 @@ h2 {
     </section>
 
   </div>
+  <section class="panel discharged-panel" aria-label="Recently discharged patients">
+    <h3 id="dischargedTitle">Recently discharged</h3>
+    <div class="table-wrap">
+      <table class="discharged-table">
+        <thead>
+          <tr><th>Patient</th><th>Bed</th><th>Diagnosis</th><th>Attending doctor</th><th>Admitted</th><th>Discharged</th></tr>
+        </thead>
+        <tbody id="dischargedList"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
 
-<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
 <script>
 // UC-03 / UC-04: admission and bed board. Data comes from the Flask API;
 // the server checks every rule again (free bed, correct ward, active doctor).
@@ -601,8 +250,14 @@ async function loadBoard() {
     return;
   }
 
-  $("boardTitle").textContent = "Bed board: " + dept + " ward";
+  const occupied = beds.filter(bed => bed.patient_id).length;
+  $("boardTitle").textContent = "Bed board: " + dept + " ward ";
+  const occupancy = document.createElement("span");
+  occupancy.className = "occupancy";
+  occupancy.textContent = `(${occupied} occupied, ${beds.length - occupied} free)`;
+  $("boardTitle").appendChild(occupancy);
   displayBeds();
+  loadDischarged(dept);
   updateBedOptions();
   updateDoctorOptions();
 
@@ -674,7 +329,12 @@ async function selectBed(bedId) {
   if (!bed.patient_id) {
     // A free bed: use it in the admission form.
     selectedPatient = null;
-    if (editingPatientId === null) $("bedSelect").value = bed.id;
+    if (editingPatientId === null) {
+      $("bedSelect").value = bed.id;
+      showMessage("pageMessage", `Bed ${bed.id} is free and selected in the admission form. Fill in the patient's details.`, "success");
+      $("patientName").focus({ preventScroll: true });
+      $("admissionForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
     showSelectedPatient();
     return;
   }
@@ -693,9 +353,8 @@ function showSelectedPatient() {
   const info = $("patientInfo");
   const hasPatient = Boolean(selectedPatient);
 
-  $("editBtn").disabled = !hasPatient;
-  $("transferBtn").disabled = !hasPatient;
-  $("dischargeBtn").disabled = !hasPatient;
+  // Buttons stay clickable; without a patient they explain what to do.
+  ["editBtn", "transferBtn", "dischargeBtn"].forEach(id => $(id).classList.toggle("is-idle", !hasPatient));
   info.hidden = !hasPatient;
   if (!hasPatient) return;
 
@@ -787,7 +446,10 @@ async function savePatient(event) {
 }
 
 function startEdit() {
-  if (!selectedPatient) return;
+  if (!selectedPatient) {
+    showMessage("pageMessage", "Select an occupied bed on the board first.", "error");
+    return;
+  }
   const p = selectedPatient;
 
   editingPatientId = p.id;
@@ -828,7 +490,10 @@ function cancelEdit() {
 /* ---------- UPDATE: transfer ---------- */
 
 function showTransfer() {
-  if (!selectedPatient) return;
+  if (!selectedPatient) {
+    showMessage("pageMessage", "Select an occupied bed on the board first.", "error");
+    return;
+  }
   const free = beds.filter(bed => !bed.patient_id);
   if (!free.length) {
     showMessage("pageMessage", "No free beds available for transfer.", "error");
@@ -861,10 +526,50 @@ async function confirmTransfer() {
 
 /* ---------- DELETE (soft): discharge ---------- */
 
+async function loadDischarged(dept) {
+  const body = $("dischargedList");
+  try {
+    const data = await CareConnect.api("/api/patients?status=Discharged&department=" + encodeURIComponent(dept));
+    const list = data.patients.slice(0, 8);
+    $("dischargedTitle").textContent = `Recently discharged: ${dept}`;
+    body.replaceChildren();
+    list.forEach(p => {
+      const row = document.createElement("tr");
+      [p.full_name + ` (${p.age}, ${p.gender})`, p.bed_id, p.diagnosis, p.attending_doctor,
+       CareConnect.ago(p.admitted_at), CareConnect.ago(p.discharged_at)].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        row.appendChild(td);
+      });
+      body.appendChild(row);
+    });
+    if (!list.length) {
+      const row = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.className = "empty";
+      td.textContent = "No discharged patients yet.";
+      row.appendChild(td);
+      body.appendChild(row);
+    }
+  } catch (_) {
+    body.replaceChildren();
+  }
+}
+
 async function dischargePatient() {
-  if (!selectedPatient) return;
+  if (!selectedPatient) {
+    showMessage("pageMessage", "Select an occupied bed on the board first.", "error");
+    return;
+  }
   const p = selectedPatient;
-  if (!confirm("Discharge " + p.full_name + " from bed " + p.bed_id + "?")) return;
+  // Make sure nothing important is closed without the user knowing.
+  const warnings = [];
+  if (p.open_alerts) warnings.push(`${p.open_alerts} unacknowledged critical alert(s) will be closed`);
+  if (p.pending_notes) warnings.push(`${p.pending_notes} note(s) are still waiting for senior review`);
+  const message = "Discharge " + p.full_name + " from bed " + p.bed_id + "?" +
+    (warnings.length ? "\n\nPlease note:\n- " + warnings.join("\n- ") : "");
+  if (!confirm(message)) return;
 
   try {
     await CareConnect.api("/api/patients/" + p.id + "/discharge", { method: "POST" });
@@ -882,7 +587,11 @@ $("department").addEventListener("change", () => {
   loadBoard();
 });
 
-CareConnect.ready.then(loadBoard);
+// Any clinical department can be chosen here (the admission desk admits to every ward).
+CareConnect.ready.then(async () => {
+  await CareConnect.fillDepartments($("department"), { markMine: true });
+  loadBoard();
+});
 </script>
 
 </body>
