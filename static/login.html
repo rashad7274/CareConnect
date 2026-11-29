@@ -2,189 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CareConnect - Login</title>
-  <style>
-    /* Reset & base styling */
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    body {
-      background-color: #f4f7f9;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    }
-
-    /* Card container */
-    .login-card {
-      background-color: #ffffff;
-      width: 100%;
-      max-width: 420px;
-      padding: 40px 36px;
-      border-radius: 8px;
-      border: 1px solid #e1e6eb;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-      text-align: center;
-    }
-
-    /* Header styling */
-    .brand-title {
-      color: #0d3b66;
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      margin-bottom: 6px;
-    }
-
-    .brand-subtitle {
-      color: #6c7a89;
-      font-size: 14px;
-      font-weight: 500;
-      margin-bottom: 28px;
-    }
-
-    /* Form elements */
-    .form-group {
-      text-align: left;
-      margin-bottom: 18px;
-    }
-
-    .form-group label {
-      display: block;
-      font-size: 13px;
-      color: #5a6673;
-      margin-bottom: 6px;
-      font-weight: 500;
-    }
-
-    .form-control {
-      width: 100%;
-      padding: 10px 14px;
-      font-size: 14px;
-      color: #2c3e50;
-      border: 1px solid #dcdfe6;
-      border-radius: 6px;
-      outline: none;
-      transition: border-color 0.2s ease;
-    }
-
-    .form-control::placeholder {
-      color: #a0aec0;
-    }
-
-    .form-control:focus {
-      border-color: #2b70b8;
-    }
-
-    /* Primary button */
-    .btn-login {
-      width: 100%;
-      padding: 11px;
-      background-color: #2b70b8;
-      color: #ffffff;
-      border: none;
-      border-radius: 6px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 8px;
-      transition: background-color 0.2s ease;
-    }
-
-    .btn-login:hover {
-      background-color: #215a96;
-    }
-
-    /* Message & Footer */
-    .error-message {
-      color: #e74c3c;
-      font-size: 13px;
-      margin-top: 18px;
-      min-height: 18px; /* maintains spacing */
-      display: none;    /* hidden by default */
-    }
-
-    .error-message.info {
-      color: #2b70b8;
-    }
-
-    .btn-login:disabled {
-      opacity: 0.7;
-      cursor: wait;
-    }
-
-    .footer-text {
-      color: #8896a4;
-      font-size: 12px;
-      margin-top: 28px;
-    }
-    .forgot-password {
-  text-align: right;
-  margin-top: -8px;
-  margin-bottom: 18px;
-}
-
-.forgot-password a {
-  color: #2b70b8;
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.forgot-password a:hover {
-  text-decoration: underline;
-}
-  </style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body class="page-login">
+  <div class="blob one" aria-hidden="true"></div>
+  <div class="blob two" aria-hidden="true"></div>
+  <div class="blob three" aria-hidden="true"></div>
 
-  <div class="login-card">
-    <h1 class="brand-title">CareConnect</h1>
-    <p class="brand-subtitle">Clinical Workflow System</p>
+  <div class="login-shell">
+    <div class="login-card">
+      <h1 class="brand-title">Welcome back</h1>
+      <p class="brand-subtitle">Sign in to the Clinical Workflow System</p>
 
-    <form id="loginForm" onsubmit="handleLogin(event)">
-      <div class="form-group">
-        <label for="username">Username</label>
-        <input 
-          type="text" 
-          id="username" 
-          class="form-control" 
-          placeholder="e.g. nurse.sadia" 
-          value=""
-          required
-        >
-      </div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" class="form-control" placeholder="e.g. nurse.sadia"
+                 autocomplete="username" value="" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" autocomplete="current-password"
+                 value="" required>
+        </div>
+        <div class="forgot-password">
+          <a href="#" onclick="showForgotPassword(event)">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn-login">Log in</button>
+      </form>
 
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input 
-          type="password" 
-          id="password" 
-          class="form-control" 
-          value=""
-          required
-        >
-      </div>
-      <div class="forgot-password">
-  <a href="#" onclick="showForgotPassword(event)">
-    Forgot password?
-  </a>
-</div>
+      <div id="errorMessage" class="error-message" role="alert"></div>
 
-      <button type="submit" class="btn-login">Log in</button>
-    </form>
+      <div class="auth-divider"><span>New to CareConnect?</span></div>
+      <a href="signup.html" class="btn-signup">Create account</a>
 
-    <div id="errorMessage" class="error-message"></div>
-
-    <p class="footer-text">Sessions expire after 15 minutes of inactivity</p>
+      <p class="footer-text">Sessions expire after 15 minutes of inactivity</p>
+    </div>
   </div>
 
+  <script src="js/ui.js"></script>
   <script>
     function showMessage(text, isInfo) {
       const box = document.getElementById('errorMessage');
@@ -232,8 +91,11 @@
       showMessage('Please contact the system administrator to reset your password.', true);
     }
 
-    if (new URLSearchParams(window.location.search).get('expired') === '1') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('expired') === '1') {
       showMessage('Your session expired after 15 minutes of inactivity. Please log in again.', true);
+    } else if (params.get('signed_up') === '1') {
+      showMessage('Account created. You can log in once an administrator has activated it.', true);
     }
   </script>
 

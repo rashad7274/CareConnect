@@ -21,7 +21,7 @@ IDLE_TIMEOUT_SECONDS = 15 * 60
 
 # Page each role lands on after logging in.
 ROLE_HOME = {
-    "Admin": "admin.html",
+    "Admin": "admission.html",
     "Nurse": "vitals.html",
     "Doctor": "doctor.html",
 }
@@ -29,6 +29,7 @@ ROLE_HOME = {
 # Which roles may open each page. Pages not listed here (e.g. login.html) are public.
 PAGE_ROLES = {
     "admin.html": {"Admin"},
+    "beds.html": {"Admin"},
     "admission.html": {"Admin", "Nurse"},
     "vitals.html": {"Nurse", "Doctor"},
     "doctor.html": {"Doctor"},
@@ -36,6 +37,8 @@ PAGE_ROLES = {
     "review.html": {"Doctor"},
     "handover.html": {"Nurse", "Doctor"},
 }
+
+BACKGROUND_HEADER = "X-CareConnect-Background"
 
 # Used so a login attempt with an unknown username takes as long as a real one.
 _DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -85,9 +88,12 @@ def load_session_user():
         return
 
     g.user = row
-    # The background session check must not count as activity,
-    # otherwise an open tab would keep the session alive forever.
-    if request.endpoint != "auth.session_status":
+    # Background requests (the session check and automatic page refreshes, which send
+    # X-CareConnect-Background: 1) must not count as activity, otherwise an open tab
+    # would keep the session alive forever.
+    background = (request.endpoint == "auth.session_status"
+                  or request.headers.get(BACKGROUND_HEADER) == "1")
+    if not background:
         session["last_activity"] = now
 
 
@@ -163,7 +169,7 @@ def login():
     if row is None or not password_ok:
         return jsonify(error="Invalid username or password."), 401
     if not row["is_active"]:
-        return jsonify(error="This account is deactivated. Please contact the administrator."), 403
+        return jsonify(error="This account is deactivated or waiting for administrator approval. Please contact the administrator."), 403
 
     session.clear()
     session.permanent = True

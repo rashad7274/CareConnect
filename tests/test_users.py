@@ -111,7 +111,7 @@ class UserManagementTestCase(CareConnectTestCase):
             "rank not a number": {"rank": "senior"},
             "doctor in Administration": {"department": "Administration"},
             "admin in Medicine": {"role": "Admin", "rank": None, "department": "Medicine"},
-            "unknown department": {"department": "Cardiology"},
+            "unknown department": {"department": "Dermatology"},
         }
         for name, changes in cases.items():
             with self.subTest(name):

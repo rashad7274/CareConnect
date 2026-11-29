@@ -18,11 +18,11 @@ from werkzeug.security import generate_password_hash
 
 from auth import role_required
 from db import get_db
+from departments import clinical_departments, is_clinical
 
 bp = Blueprint("users", __name__)
 
 ROLES = ("Doctor", "Nurse", "Admin")
-CLINICAL_DEPARTMENTS = ("Medicine", "Surgery")
 MIN_RANK, MAX_RANK = 1, 11
 MIN_PASSWORD_LENGTH = 6
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]{3,30}$")
@@ -71,8 +71,8 @@ def clean_user_fields(data, creating):
     if role == "Admin":
         if department != "Administration":
             raise ValidationError("Admin users belong to the Administration department.")
-    elif department not in CLINICAL_DEPARTMENTS:
-        raise ValidationError("Doctors and nurses must be in Medicine or Surgery.")
+    elif not is_clinical(department):
+        raise ValidationError("Doctors and nurses must belong to a clinical department.")
 
     if role == "Doctor":
         if rank in (None, ""):
@@ -99,6 +99,14 @@ def clean_user_fields(data, creating):
         "rank": rank,
         "password": password,
     }
+
+
+def attending_count(doctor_id):
+    """Admitted patients this doctor is attending."""
+    return get_db().execute(
+        "SELECT COUNT(*) FROM patients WHERE attending_doctor_id = ? AND status = 'Admitted'",
+        (doctor_id,),
+    ).fetchone()[0]
 
 
 def username_taken(username, except_id=None):
@@ -159,16 +167,14 @@ def update_user(user_id):
     if user_id == g.user["id"] and fields["role"] != "Admin":
         return jsonify(error="You cannot remove your own Admin role."), 400
 
-    if existing["role"] == "Doctor" and fields["role"] != "Doctor":
-        patients = get_db().execute(
-            """SELECT COUNT(*) FROM patients
-               WHERE attending_doctor_id = ? AND status = 'Admitted'""",
-            (user_id,),
-        ).fetchone()[0]
+    # A doctor's patients must keep an attending doctor of their own ward.
+    if existing["role"] == "Doctor" and (fields["role"] != "Doctor"
+                                         or fields["department"] != existing["department"]):
+        patients = attending_count(user_id)
         if patients:
             return jsonify(
                 error=f"This doctor is attending {patients} admitted patient(s). "
-                      "Reassign them before changing the role."
+                      "Reassign them before changing the role or department."
             ), 409
 
     if username_taken(fields["username"], except_id=user_id):
@@ -207,7 +213,61 @@ def set_user_status(user_id):
     if user_id == g.user["id"] and not data["is_active"]:
         return jsonify(error="You cannot deactivate your own account."), 400
 
+    user = fetch_user(user_id)
+    if not data["is_active"] and user["role"] == "Doctor":
+        patients = attending_count(user_id)
+        if patients:
+            return jsonify(
+                error=f"This doctor is attending {patients} admitted patient(s). "
+                      "Reassign them before deactivating the account."
+            ), 409
+
     db = get_db()
     db.execute("UPDATE users SET is_active = ? WHERE id = ?", (int(data["is_active"]), user_id))
     db.commit()
     return jsonify(user=user_json(fetch_user(user_id)))
+
+
+# ---------- Self sign-up (public) ------------------------------------------------
+# Anyone can request a Doctor or Nurse account from the login page. The account is
+# created INACTIVE: it cannot log in until an Admin checks the details (role, rank,
+# department) and activates it in User Management. Admin accounts cannot be requested.
+
+SIGNUP_ROLES = ("Doctor", "Nurse")
+
+
+@bp.get("/api/signup/departments")
+def signup_departments():
+    """Clinical departments a new account can belong to (no login needed)."""
+    return jsonify(departments=clinical_departments())
+
+
+@bp.post("/api/signup")
+def signup():
+    data = request.get_json(silent=True) or {}
+    if data.get("role") not in SIGNUP_ROLES:
+        return jsonify(error="You can only request a Doctor or Nurse account."), 400
+    try:
+        fields = clean_user_fields(data, creating=True)
+    except ValidationError as error:
+        return jsonify(error=str(error)), 400
+
+    if username_taken(fields["username"]):
+        return jsonify(error="That username is already taken."), 409
+
+    db = get_db()
+    try:
+        db.execute(
+            """INSERT INTO users (username, password_hash, full_name, role, rank, department, is_active)
+               VALUES (?, ?, ?, ?, ?, ?, 0)""",
+            (fields["username"], generate_password_hash(fields["password"]),
+             fields["full_name"], fields["role"], fields["rank"], fields["department"]),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        return jsonify(error="That username is already taken."), 409
+
+    return jsonify(
+        message="Account created. An administrator must activate it before you can log in."
+    ), 201

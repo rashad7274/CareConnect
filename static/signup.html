@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareConnect - Create account</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="page-login">
+  <div class="blob one" aria-hidden="true"></div>
+  <div class="blob two" aria-hidden="true"></div>
+  <div class="blob three" aria-hidden="true"></div>
+
+  <div class="login-shell">
+    <div class="login-card">
+      <h1 class="brand-title">Create account</h1>
+      <p class="brand-subtitle">An administrator activates new accounts before first login</p>
+
+      <form id="signupForm" onsubmit="handleSignup(event)">
+        <div class="form-group">
+          <label for="fullName">Full name</label>
+          <input type="text" id="fullName" class="form-control" maxlength="100"
+                 autocomplete="name" placeholder="e.g. Dr. Karim Ahmed" required>
+        </div>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" class="form-control" autocomplete="username"
+                 placeholder="e.g. dr.karim" pattern="[a-z0-9._\-]{3,30}"
+                 title="3-30 characters: lowercase letters, numbers, dot, dash or underscore" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="role">Role</label>
+            <select id="role" class="form-control" onchange="updateRank()" required>
+              <option value="Nurse">Nurse</option>
+              <option value="Doctor">Doctor</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rank">Rank</label>
+            <input type="number" id="rank" class="form-control" min="1" max="11" step="1" disabled>
+          </div>
+        </div>
+        <small id="rankHint" class="field-hint">Only doctors have a rank.</small>
+        <div class="form-group">
+          <label for="department">Department</label>
+          <select id="department" class="form-control" required>
+            <option value="">Loading...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" minlength="6"
+                 autocomplete="new-password" required>
+        </div>
+        <div class="form-group">
+          <label for="confirmPassword">Confirm password</label>
+          <input type="password" id="confirmPassword" class="form-control" minlength="6"
+                 autocomplete="new-password" required>
+        </div>
+        <button type="submit" class="btn-login">Create account</button>
+      </form>
+
+      <div id="errorMessage" class="error-message" role="alert"></div>
+
+      <p class="auth-switch">Already have an account? <a href="/">Log in</a></p>
+    </div>
+  </div>
+
+  <script src="js/ui.js"></script>
+  <script>
+    function showMessage(text, isInfo) {
+      const box = document.getElementById('errorMessage');
+      box.textContent = text;
+      box.classList.toggle('info', Boolean(isInfo));
+      box.style.display = text ? 'block' : 'none';
+    }
+
+    function updateRank() {
+      const isDoctor = document.getElementById('role').value === 'Doctor';
+      const rank = document.getElementById('rank');
+      rank.disabled = !isDoctor;
+      rank.required = isDoctor;
+      if (!isDoctor) rank.value = '';
+      document.getElementById('rankHint').textContent = isDoctor
+        ? 'Doctors: 1 (most junior) to 11 (Head of Department).'
+        : 'Only doctors have a rank.';
+    }
+
+    async function loadDepartments() {
+      const select = document.getElementById('department');
+      try {
+        const response = await fetch('/api/signup/departments');
+        const data = await response.json();
+        select.innerHTML = '<option value="">Choose a department</option>';
+        for (const name of data.departments) {
+          const option = document.createElement('option');
+          option.value = name;
+          option.textContent = name;
+          select.appendChild(option);
+        }
+      } catch (_) {
+        select.innerHTML = '<option value="">Could not load departments</option>';
+      }
+    }
+
+    async function handleSignup(event) {
+      event.preventDefault();
+      showMessage('');
+
+      const password = document.getElementById('password').value;
+      if (password !== document.getElementById('confirmPassword').value) {
+        showMessage('The two passwords do not match.');
+        return;
+      }
+
+      const role = document.getElementById('role').value;
+      const rankValue = document.getElementById('rank').value;
+      const body = {
+        full_name: document.getElementById('fullName').value.trim(),
+        username: document.getElementById('username').value.trim().toLowerCase(),
+        role,
+        rank: role === 'Doctor' && rankValue !== '' ? Number(rankValue) : null,
+        department: document.getElementById('department').value,
+        password,
+      };
+
+      const button = document.querySelector('.btn-login');
+      button.disabled = true;
+      button.textContent = 'Creating account...';
+
+      try {
+        const response = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          window.location.href = '/?signed_up=1';
+          return;
+        }
+        showMessage(data.error || 'Could not create the account. Please try again.');
+      } catch (_) {
+        showMessage('Cannot reach the CareConnect server. Is it running?');
+      }
+
+      button.disabled = false;
+      button.textContent = 'Create account';
+    }
+
+    updateRank();
+    loadDepartments();
+  </script>
+
+</body>
+</html>

@@ -15,7 +15,7 @@ class AuthTestCase(CareConnectTestCase):
 
     def test_valid_login_redirects_by_role(self):
         expected = {
-            "admin.tahmina": "/admin.html",
+            "admin.tahmina": "/admission.html",
             "nurse.sadia": "/vitals.html",
             "dr.anwar": "/doctor.html",
         }
@@ -148,7 +148,7 @@ class AuthTestCase(CareConnectTestCase):
         self.login("admin.tahmina")
         response = self.get("/")
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(response.headers["Location"].endswith("/admin.html"))
+        self.assertTrue(response.headers["Location"].endswith("/admission.html"))
 
     def test_pages_are_not_cached(self):
         self.login("dr.anwar")
