@@ -116,13 +116,13 @@ class VitalsTestCase(CareConnectTestCase):
 
     def test_vitals_follow_patient_after_transfer(self):
         patient_id = self.beds["B03"]
-        self.client.post(f"/api/patients/{patient_id}/transfer", json={"to_bed_id": "B12"})
+        self.as_admin("post", f"/api/patients/{patient_id}/transfer", json={"to_bed_id": "B12"})
         self.assertEqual(self.record(bed="B03").status_code, 201)  # same patient id, new bed
         vitals = self.client.get(f"/api/patients/{patient_id}/vitals").get_json()["vitals"]
         self.assertEqual(len(vitals), 2)
 
     def test_cannot_record_for_discharged_patient(self):
-        self.client.post(f"/api/patients/{self.beds['B03']}/discharge")
+        self.as_admin("post", f"/api/patients/{self.beds['B03']}/discharge")
         self.assertEqual(self.record().status_code, 409)
         # history stays readable
         self.assertEqual(len(self.vitals_for("B03")), 1)

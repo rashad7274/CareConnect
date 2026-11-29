@@ -14,7 +14,7 @@ class PatientTestCase(CareConnectTestCase):
         conn = self.db()
         self.ids = {row["username"]: row["id"] for row in conn.execute("SELECT id, username FROM users")}
         conn.close()
-        self.login("nurse.sadia")
+        self.login("admin.tahmina")
 
     def new_patient(self, **changes):
         body = {
@@ -55,6 +55,21 @@ class PatientTestCase(CareConnectTestCase):
             f"/api/patients/{patient_id}/transfer", json={"to_bed_id": "B02"}).status_code, 403)
         self.assertEqual(self.client.put(
             f"/api/patients/{patient_id}", json=self.new_patient()).status_code, 403)
+
+    def test_nurse_can_read_but_not_change_admissions(self):
+        patient_id = self.patient_in("B03")
+        self.client.post("/api/logout")
+        self.login("nurse.sadia")
+        self.assertEqual(self.client.get("/api/patients").status_code, 200)
+        self.assertEqual(self.admit().status_code, 403)
+        self.assertEqual(self.client.post(f"/api/patients/{patient_id}/discharge").status_code, 403)
+        self.assertEqual(self.client.post(
+            f"/api/patients/{patient_id}/transfer", json={"to_bed_id": "B02"}).status_code, 403)
+        self.assertEqual(self.client.put(
+            f"/api/patients/{patient_id}", json=self.new_patient()).status_code, 403)
+        response = self.get("/admission.html")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/vitals.html"))
 
     def test_admin_can_admit(self):
         self.client.post("/api/logout")
@@ -107,7 +122,7 @@ class PatientTestCase(CareConnectTestCase):
         admitted_by = conn.execute(
             "SELECT admitted_by FROM patients WHERE id = ?", (patient_id,)).fetchone()[0]
         conn.close()
-        self.assertEqual(admitted_by, self.ids["nurse.sadia"])
+        self.assertEqual(admitted_by, self.ids["admin.tahmina"])
 
     def test_admit_to_surgery(self):
         response = self.admit(department="Surgery", bed_id="s05",
@@ -194,7 +209,7 @@ class PatientTestCase(CareConnectTestCase):
             "SELECT from_bed_id, to_bed_id, transferred_by FROM transfers WHERE patient_id = ?",
             (patient_id,)).fetchall()
         conn.close()
-        self.assertEqual([tuple(row) for row in history], [("B03", "B02", self.ids["nurse.sadia"])])
+        self.assertEqual([tuple(row) for row in history], [("B03", "B02", self.ids["admin.tahmina"])])
 
     def test_transfer_keeps_vitals_linked(self):
         patient_id = self.patient_in("B11")   # seeded with vitals

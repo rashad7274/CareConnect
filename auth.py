@@ -30,7 +30,7 @@ ROLE_HOME = {
 PAGE_ROLES = {
     "admin.html": {"Admin"},
     "beds.html": {"Admin"},
-    "admission.html": {"Admin", "Nurse"},
+    "admission.html": {"Admin"},
     "vitals.html": {"Nurse", "Doctor"},
     "doctor.html": {"Doctor"},
     "soap.html": {"Doctor"},

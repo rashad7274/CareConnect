@@ -11,7 +11,7 @@ CRUD:
   Delete  POST /api/patients/<id>/discharge      soft delete: status becomes Discharged
 
 Patients are never hard-deleted: their vitals, notes and reviews must stay linked.
-Any logged-in user may read; only Admin and Nurse may change admissions.
+Any logged-in user may read; only Admin may change admissions (admit, edit, transfer, discharge).
 """
 
 import sqlite3
@@ -27,7 +27,7 @@ bp = Blueprint("patients", __name__)
 
 GENDERS = ("Male", "Female", "Other")
 STATUSES = ("Admitted", "Discharged")
-EDITOR_ROLES = ("Admin", "Nurse")
+EDITOR_ROLES = ("Admin",)
 
 PATIENT_SELECT = """
     SELECT p.id, p.full_name, p.age, p.gender, p.diagnosis, p.department, p.bed_id,
