@@ -2,201 +2,44 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+  <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CareConnect - Doctor Dashboard</title>
-<style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-}
-body {
-  background: #f5f8fa;
-  color: #1e293b;
-}
-header {
-  background: #14365a;
-  color: white;
-  padding: 15px 25px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-}
-.brand { font-size: 24px; font-weight: bold; }
-.brand span {
-  font-size: 18px;
-  font-weight: normal;
-  color: #b9cddd;
-}
-.doctor-name { font-size: 13px; }
-.container { padding: 25px 30px; }
-h2 { color: #14365a; margin-bottom: 20px; }
-h3 { color: #14365a; margin-bottom: 14px; }
-.summary {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-  margin-bottom: 22px;
-}
-.card, .panel {
-  background: white;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  padding: 20px;
-}
-.card p { color: #64748b; font-size: 14px; }
-.card strong {
-  display: block;
-  font-size: 34px;
-  color: #14365a;
-  margin-top: 12px;
-}
-.card.critical strong { color: #c92d30; }
-.alert {
-  padding: 16px;
-  background: #fff0f0;
-  border: 1px solid #ec9292;
-  border-left: 5px solid #c92d30;
-  border-radius: 6px;
-  margin-bottom: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-}
-.alert strong { color: #b91c1c; }
-.alert p { font-size: 13px; margin-top: 6px; }
-.btn {
-  border: none;
-  border-radius: 5px;
-  padding: 10px 17px;
-  color: white;
-  background: #2b70b8;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: bold;
-}
-.btn:hover { background: #215a96; }
-.btn-danger { background: #c92d30; }
-.btn-danger:hover { background: #a91f25; }
-.btn-small { padding: 7px 13px; }
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 15px;
-}
-input {
-  padding: 10px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  width: 300px;
-  max-width: 100%;
-}
-.connection {
-  background: #e8eff6;
-  border-radius: 20px;
-  padding: 7px 12px;
-  font-size: 12px;
-  color: #14365a;
-  font-weight: bold;
-}
-.table-wrap { overflow-x: auto; }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-th, td {
-  padding: 12px 10px;
-  text-align: left;
-  border-bottom: 1px solid #cbd5e1;
-}
-th { background: #e8eff6; color: #14365a; }
-tr:hover td { background: #f5f8fa; }
-.badge {
-  display: inline-block;
-  padding: 6px 11px;
-  border-radius: 15px;
-  font-size: 12px;
-  font-weight: bold;
-}
-.high { background: #c92d30; color: white; }
-.medium { background: #e8a020; color: #222; }
-.low { background: #2e8b60; color: white; }
-.muted { color: #64748b; }
-.empty {
-  padding: 20px;
-  color: #64748b;
-  text-align: center;
-}
-.details { margin-top: 22px; }
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 15px;
-}
-.detail-box {
-  background: #f1f5f9;
-  padding: 13px;
-  border-radius: 5px;
-  font-size: 13px;
-}
-.detail-box strong {
-  display: block;
-  margin-top: 8px;
-  font-size: 17px;
-}
-.section-gap { margin-top: 22px; }
-.note-item {
-  border-bottom: 1px solid #e2e8f0;
-  padding: 10px 0;
-  font-size: 13px;
-}
-.feedback {
-  margin: 12px 0;
-  color: #176a48;
-  font-size: 13px;
-}
-@media (max-width: 750px) {
-  header { padding: 14px; flex-wrap: wrap; }
-  .brand { font-size: 19px; }
-  .brand span { font-size: 14px; }
-  .container { padding: 18px 12px; }
-  .summary { grid-template-columns: 1fr; }
-  .toolbar, .alert { flex-direction: column; align-items: stretch; }
-  input { width: 100%; }
-  .detail-grid { grid-template-columns: repeat(2, 1fr); }
-}
-</style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body class="page-doctor">
 
 <header>
   <div class="brand">
-    CareConnect <span>| Doctor Dashboard</span>
+    CareConnect <span>Doctor Dashboard</span>
   </div>
   <div class="doctor-name" id="currentUser"></div>
 </header>
 
 <main class="container">
-  <h2>Doctor Dashboard: Medicine</h2>
+  <div class="page-head">
+    <h2 id="wardTitle">Doctor Dashboard</h2>
+    <div class="dept-picker">
+      <label for="deptSelect">Department</label>
+      <select id="deptSelect"></select>
+    </div>
+  </div>
+  <p class="view-only" id="viewOnly" hidden></p>
 
   <div class="summary">
-    <div class="card">
+    <div class="card is-clickable" data-go="#monitoring" role="button" tabindex="0"
+         title="Show the patient list">
       <p>Active Patients</p>
       <strong id="patientCount">0</strong>
     </div>
-    <div class="card critical">
+    <div class="card critical is-clickable" data-go="#alertList" role="button" tabindex="0"
+         title="Show critical alerts">
       <p>Unacknowledged Critical Alerts</p>
       <strong id="alertCount">0</strong>
     </div>
-    <div class="card">
+    <div class="card is-clickable" data-go="review.html" role="button" tabindex="0"
+         title="Open Note Review">
       <p>Notes Awaiting Approval</p>
       <strong id="noteCount">0</strong>
     </div>
@@ -208,10 +51,10 @@ tr:hover td { background: #f5f8fa; }
     <p id="feedback" class="feedback" aria-live="polite"></p>
   </section>
 
-  <section class="panel section-gap">
+  <section class="panel section-gap" id="monitoring">
     <div class="toolbar">
       <h3>Patient Monitoring</h3>
-      <span class="connection">DEMO SYNC | Browser Storage</span>
+      <span class="connection" id="connectionStatus">CONNECTING…</span>
     </div>
 
     <div class="toolbar">
@@ -227,14 +70,14 @@ tr:hover td { background: #f5f8fa; }
           <tr>
             <th>Bed</th>
             <th>Patient</th>
-            <th>Department</th>
-            <th>Temperature</th>
+            <th>Last Obs</th>
+            <th>Temp</th>
             <th>Pulse</th>
             <th>BP</th>
             <th>SpO2</th>
             <th>Resp. Rate</th>
             <th>EWS</th>
-            <th>Action</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="patientTable"></tbody>
@@ -265,40 +108,18 @@ tr:hover td { background: #f5f8fa; }
   </section>
 </main>
 
-<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
 <script>
-// UC-06 frontend prototype.
-// The actual application must enforce doctor permissions on Flask,
-// store alerts in SQLite, and use authenticated Server-Sent Events.
+// UC-06: patients, latest vitals and critical alerts come from the server (/api/dashboard).
+// The page refreshes every 15 seconds. Alerts are identified by vital id.
 
-const DOCTOR = "Dr. Farhana Islam";
-const VITALS_KEY = "careconnect_uc05_vitals_B12";
-const NOTES_KEY = "careconnect_uc07_notes";
-const ACK_KEY = "careconnect_uc06_acknowledgements";
+const REFRESH_MS = 15 * 1000;
 
-const demoPatients = [
-  {bed:"B12", name:"Rahim Uddin", department:"Medicine"},
-  {bed:"B03", name:"K. Das", department:"Medicine"},
-  {bed:"B06", name:"N. Begum", department:"Medicine"}
-];
-
-const sampleVitals = [
-  {time:"09:40",temp:38.6,pulse:112,systolic:98,
-   diastolic:62,spo2:93,resp:24,ews:9,by:"S. Akter"},
-  {time:"06:10",temp:37.9,pulse:98,systolic:118,
-   diastolic:76,spo2:95,resp:20,ews:2,by:"S. Akter"}
-];
-
-let selectedBed = "B12";
-
-function readJSON(key, fallback) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key));
-    return value === null ? fallback : value;
-  } catch {
-    return fallback;
-  }
-}
+let state = { patients: [], alerts: [], counts: {}, own_department: true };
+let viewDept = null;   // department being viewed (default: the doctor's own)
+let selectedId = null;
+let refreshing = false;
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -307,115 +128,79 @@ function escapeHTML(value) {
   }[character]));
 }
 
-// Read bed information from admission.html where available.
-function getPatients() {
-  const beds = readJSON("careconnect_medicineBeds", null);
-  if (!Array.isArray(beds)) return demoPatients;
-
-  return beds.filter(bed => bed.patient).map(bed => ({
-    bed: bed.id,
-    name: bed.patient,
-    department: "Medicine"
-  }));
-}
-
-function getVitals(patient) {
-  if (patient.bed === "B12" &&
-      patient.name === "Rahim Uddin") {
-    const saved = readJSON(VITALS_KEY, sampleVitals);
-    return Array.isArray(saved) ? saved : sampleVitals;
-  }
-
-  // Fictional sample records for demonstration only.
-  if (patient.bed === "B03" && patient.name === "K. Das") {
-    return [{
-      time:"08:30",temp:37.4,pulse:96,systolic:118,
-      diastolic:76,spo2:95,resp:20,ews:2,by:"S. Akter"
-    }];
-  }
-
-  if (patient.bed === "B06" && patient.name === "N. Begum") {
-    return [{
-      time:"08:00",temp:37.0,pulse:86,systolic:125,
-      diastolic:80,spo2:97,resp:18,ews:0,by:"M. Rahman"
-    }];
-  }
-  return [];
+function formatTime(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false
+  }).format(date);
 }
 
 function riskBadge(score) {
   if (score === null || score === undefined) {
     return '<span class="muted">No data</span>';
   }
-  const risk = score >= 7 ? "high" :
-               score >= 5 ? "medium" : "low";
-  const label = score >= 7 ? "HIGH" :
-                score >= 5 ? "MEDIUM" : "LOW";
-  return `<span class="badge ${risk}">${score} ${label}</span>`;
+  const risk = score >= 7 ? "high" : score >= 5 ? "medium" : "low";
+  return `<span class="badge ${risk}">${escapeHTML(score)} ${risk.toUpperCase()}</span>`;
 }
 
-function getNotes() {
-  const notes = readJSON(NOTES_KEY, []);
-  return Array.isArray(notes) ? notes : [];
+function setFeedback(message, type = "success") {
+  const box = document.getElementById("feedback");
+  box.textContent = message;
+  box.className = "feedback " + (message ? type : "");
 }
 
-// Show the latest critical event for each patient.
-// Acknowledgements are stored locally for this prototype.
-function getAlerts(patients) {
-  const acknowledged = readJSON(ACK_KEY, {});
-  const alerts = [];
-
-  patients.forEach(patient => {
-    const critical = getVitals(patient).find(v => Number(v.ews) >= 7);
-    if (!critical) return;
-
-    const id = [
-      patient.bed, critical.time, critical.temp,
-      critical.pulse, critical.ews
-    ].join("|");
-
-    if (!acknowledged[id]) {
-      alerts.push({id, patient, vital:critical});
-    }
-  });
-
-  return alerts;
+function setConnection(text) {
+  document.getElementById("connectionStatus").textContent = text;
 }
 
-function showPatients(patients) {
-  const search = document.getElementById("searchInput")
-    .value.toLowerCase().trim();
+function showPatients() {
+  const search = document.getElementById("searchInput").value.toLowerCase().trim();
   const tbody = document.getElementById("patientTable");
   tbody.innerHTML = "";
 
-  const filtered = patients.filter(p =>
-    p.name.toLowerCase().includes(search) ||
-    p.bed.toLowerCase().includes(search)
+  const filtered = state.patients.filter(p =>
+    p.full_name.toLowerCase().includes(search) ||
+    p.bed_id.toLowerCase().includes(search)
   );
+  // Highest risk first; patients without observations last.
+  filtered.sort((a, b) =>
+    ((b.latest_vital ? b.latest_vital.ews : -1) - (a.latest_vital ? a.latest_vital.ews : -1)) ||
+    a.bed_id.localeCompare(b.bed_id));
 
   filtered.forEach(patient => {
-    const vital = getVitals(patient)[0];
+    const v = patient.latest_vital;
     const row = document.createElement("tr");
-
+    if (v && v.ews >= 7) row.className = "risk-high";
+    else if (v && v.ews >= 5) row.className = "risk-medium";
+    const lastObs = v
+      ? `${escapeHTML(CareConnect.ago(v.recorded_at))}${CareConnect.isStale(v.recorded_at) ? '<span class="stale-tag">STALE</span>' : ""}`
+      : '<span class="muted-small">None yet</span>';
     row.innerHTML = `
-      <td>${escapeHTML(patient.bed)}</td>
-      <td>${escapeHTML(patient.name)}</td>
-      <td>${escapeHTML(patient.department)}</td>
-      <td>${vital ? escapeHTML(vital.temp) : "—"}</td>
-      <td>${vital ? escapeHTML(vital.pulse) : "—"}</td>
-      <td>${vital ?
-        escapeHTML(vital.systolic + "/" + vital.diastolic) : "—"}</td>
-      <td>${vital ? escapeHTML(vital.spo2) : "—"}</td>
-      <td>${vital ? escapeHTML(vital.resp) : "—"}</td>
-      <td>${riskBadge(vital ? Number(vital.ews) : null)}</td>
-      <td><button class="btn btn-small">View</button></td>
+      <td>${escapeHTML(patient.bed_id)}</td>
+      <td>${escapeHTML(patient.full_name)}<div class="muted-small">${escapeHTML(patient.diagnosis)}</div></td>
+      <td>${lastObs}</td>
+      <td>${v ? escapeHTML(CareConnect.temp(v.temperature)) : "—"}</td>
+      <td>${v ? escapeHTML(v.pulse) : "—"}</td>
+      <td>${v ? escapeHTML(v.systolic + "/" + v.diastolic) : "—"}</td>
+      <td>${v ? escapeHTML(v.spo2) : "—"}</td>
+      <td>${v ? escapeHTML(v.resp_rate) : "—"}</td>
+      <td>${riskBadge(v ? v.ews : null)}</td>
+      <td><div class="row-actions">
+        <button class="btn btn-small" type="button">View</button>
+        <a class="btn-link" href="soap.html?patient=${encodeURIComponent(patient.id)}">Note</a>
+      </div></td>
     `;
-
-    row.querySelector("button").addEventListener("click", () => {
-      selectedBed = patient.bed;
-      showDetails(patient);
-    });
-
+    const openDetails = () => {
+      selectedId = patient.id;
+      showDetails().then(() =>
+        document.getElementById("detailsPanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
+    row.querySelector("button").addEventListener("click", openDetails);
+    // The whole row opens the details (links inside the row keep their own action).
+    row.classList.add("is-clickable");
+    row.addEventListener("click", event => { if (!event.target.closest("a, button")) openDetails(); });
     tbody.appendChild(row);
   });
 
@@ -424,147 +209,181 @@ function showPatients(patients) {
   }
 }
 
-function showAlerts(alerts) {
+function showAlerts() {
   const container = document.getElementById("alertList");
   container.innerHTML = "";
 
-  if (!alerts.length) {
-    container.innerHTML =
-      '<div class="panel muted">No unacknowledged critical alerts in this browser demo.</div>';
+  if (!state.alerts.length) {
+    container.innerHTML = '<div class="panel muted">No unacknowledged critical alerts.</div>';
     return;
   }
 
-  alerts.forEach(alert => {
+  state.alerts.forEach(alert => {
     const item = document.createElement("div");
     item.className = "alert";
     item.innerHTML = `
       <div>
-        <strong>HIGH RISK: ${escapeHTML(alert.patient.name)}
-        | Bed ${escapeHTML(alert.patient.bed)}</strong>
-        <p>EWS: ${escapeHTML(alert.vital.ews)}
-        | Recorded at ${escapeHTML(alert.vital.time)}</p>
+        <strong>HIGH RISK: ${escapeHTML(alert.full_name)} | Bed ${escapeHTML(alert.bed_id)}</strong>
+        <p>EWS ${escapeHTML(alert.ews)}
+        | Temp ${escapeHTML(CareConnect.temp(alert.temperature))}, Pulse ${escapeHTML(alert.pulse)},
+        BP ${escapeHTML(alert.systolic + "/" + alert.diastolic)}, SpO2 ${escapeHTML(alert.spo2)}%,
+        RR ${escapeHTML(alert.resp_rate)}
+        | Recorded ${escapeHTML(formatTime(alert.recorded_at))} (${escapeHTML(CareConnect.ago(alert.recorded_at))}) by ${escapeHTML(alert.recorded_by_name)}</p>
       </div>
-      <button class="btn btn-danger">Acknowledge</button>
+      ${state.own_department
+        ? '<button class="btn btn-danger" type="button">Acknowledge</button>'
+        : '<span class="view-only-tag">View only</span>'}
     `;
 
-    item.querySelector("button").addEventListener("click", () => {
-      const acks = readJSON(ACK_KEY, {});
-      acks[alert.id] = {
-        doctor: DOCTOR,
-        acknowledgedAt: new Date().toISOString()
-      };
-      localStorage.setItem(ACK_KEY, JSON.stringify(acks));
-
-      document.getElementById("feedback").textContent =
-        "Alert acknowledged by " + DOCTOR + " (demo only).";
-      renderDashboard();
+    const button = item.querySelector("button");
+    if (!button) { container.appendChild(item); return; }
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const data = await CareConnect.api(`/api/alerts/${alert.vital_id}/ack`, { method: "POST" });
+        setFeedback(`Alert for ${alert.full_name} (Bed ${alert.bed_id}) acknowledged by ` +
+          `${data.ack.acknowledged_by} at ${formatTime(data.ack.acknowledged_at)}.`);
+      } catch (error) {
+        setFeedback(error.message, "error");
+      }
+      await refresh();
+      CareConnect.refreshBadges();
     });
 
     container.appendChild(item);
   });
 }
 
-function showDetails(patient) {
+async function showDetails(background) {
   const panel = document.getElementById("detailsPanel");
+  const patient = state.patients.find(p => p.id === selectedId);
+  if (!patient) {
+    panel.hidden = true;
+    return;
+  }
   panel.hidden = false;
 
-  document.getElementById("detailTitle").textContent =
-    patient.name + " | Bed " + patient.bed;
+  document.getElementById("detailTitle").textContent = `${patient.full_name} | Bed ${patient.bed_id}`;
 
-  const vital = getVitals(patient)[0];
-  const details = document.getElementById("detailContent");
-
-  details.innerHTML = `
+  const v = patient.latest_vital;
+  document.getElementById("detailContent").innerHTML = `
     <div class="detail-grid">
-      <div class="detail-box">Department
-        <strong>${escapeHTML(patient.department)}</strong></div>
+      <div class="detail-box">Patient
+        <strong>${escapeHTML(patient.age)}, ${escapeHTML(patient.gender)}</strong></div>
+      <div class="detail-box">Diagnosis
+        <strong>${escapeHTML(patient.diagnosis)}</strong></div>
+      <div class="detail-box">Attending Doctor
+        <strong>${escapeHTML(patient.attending_doctor)}</strong></div>
       <div class="detail-box">Latest EWS
-        <strong>${vital ? escapeHTML(vital.ews) : "No data"}</strong></div>
+        <strong>${v ? escapeHTML(v.ews + " (" + v.risk + ")") : "No data"}</strong></div>
       <div class="detail-box">Latest Recorded Time
-        <strong>${vital ? escapeHTML(vital.time) : "—"}</strong></div>
+        <strong>${v ? escapeHTML(formatTime(v.recorded_at)) : "—"}</strong></div>
     </div>
+
   `;
 
   const history = document.getElementById("vitalHistory");
-  history.innerHTML = "";
-
-  getVitals(patient).slice(0, 5).forEach(v => {
-    const row = document.createElement("tr");
-    const values = [
-      v.time, v.temp, v.pulse,
-      v.systolic + "/" + v.diastolic,
-      v.spo2, v.resp, v.ews
-    ];
-    values.forEach(value => {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.appendChild(cell);
+  try {
+    const data = await CareConnect.api(`/api/patients/${patient.id}/vitals?limit=5`, { background });
+    if (selectedId !== patient.id) return;  // another patient was chosen meanwhile
+    history.innerHTML = "";
+    data.vitals.forEach(vital => {
+      const row = document.createElement("tr");
+      [formatTime(vital.recorded_at), CareConnect.temp(vital.temperature), vital.pulse,
+       vital.systolic + "/" + vital.diastolic, vital.spo2, vital.resp_rate,
+       `${vital.ews} (${vital.risk})`].forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      history.appendChild(row);
     });
-    history.appendChild(row);
-  });
-
-  if (!history.children.length) {
-    history.innerHTML =
-      '<tr><td colspan="7">No vital signs recorded.</td></tr>';
+    if (!data.vitals.length) {
+      history.innerHTML = '<tr><td colspan="7">No vital signs recorded.</td></tr>';
+    }
+  } catch (error) {
+    history.innerHTML = `<tr><td colspan="7">Could not load vital signs: ${escapeHTML(error.message)}</td></tr>`;
   }
 
   const notesContainer = document.getElementById("clinicalNotes");
-  const notes = getNotes().filter(n => n.bed === patient.bed);
-  notesContainer.innerHTML = "";
-
-  if (!notes.length) {
-    notesContainer.textContent = "No clinical notes available.";
-  } else {
-    notes.forEach(note => {
+  try {
+    const data = await CareConnect.api(`/api/notes?patient_id=${patient.id}`, { background });
+    if (selectedId !== patient.id) return;
+    notesContainer.innerHTML = "";
+    if (!data.notes.length) {
+      notesContainer.textContent = "No clinical notes available.";
+    }
+    data.notes.forEach(note => {
       const item = document.createElement("div");
       item.className = "note-item";
-      item.textContent =
-        `${note.status} | ${note.author} | ` +
-        `${note.updatedAt || note.createdAt} | ` +
-        `Assessment: ${note.assessment || "Not entered"}`;
+      const link = document.createElement("a");
+      link.href = `soap.html?patient=${encodeURIComponent(patient.id)}&note=${encodeURIComponent(note.id)}`;
+      link.textContent = "N" + note.id;
+      item.appendChild(link);
+      item.appendChild(document.createTextNode(
+        ` | ${note.status} | ${note.author_name} | ${formatTime(note.updated_at)} | ` +
+        `Assessment: ${note.assessment || "Not entered"}`));
       notesContainer.appendChild(item);
     });
+  } catch (error) {
+    notesContainer.textContent = "Could not load clinical notes: " + error.message;
   }
 }
 
-function renderDashboard() {
-  const patients = getPatients();
-  const alerts = getAlerts(patients);
-  const pending = getNotes().filter(n =>
-    n.status === "Submitted" &&
-    patients.some(p => p.bed === n.bed)
-  );
-
-  document.getElementById("patientCount").textContent = patients.length;
-  document.getElementById("alertCount").textContent = alerts.length;
-  document.getElementById("noteCount").textContent = pending.length;
-
-  showAlerts(alerts);
-  showPatients(patients);
-
-  const selected = patients.find(p => p.bed === selectedBed);
-  if (selected) {
-    showDetails(selected);
-  } else {
-    document.getElementById("detailsPanel").hidden = true;
+// background = automatic refresh (does not count as user activity for the session timeout).
+async function refresh(background) {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const query = viewDept ? `?department=${encodeURIComponent(viewDept)}` : "";
+    const data = await CareConnect.api("/api/dashboard" + query, { background });
+    state = data;
+    document.getElementById("wardTitle").textContent = `Doctor Dashboard: ${data.department}`;
+    const viewOnly = document.getElementById("viewOnly");
+    viewOnly.hidden = data.own_department;
+    viewOnly.textContent = data.own_department ? "" :
+      `You are viewing ${data.department} (read only). Alerts can only be acknowledged by ${data.department} doctors.`;
+    document.getElementById("patientCount").textContent = data.counts.patients;
+    document.getElementById("alertCount").textContent = data.counts.alerts;
+    document.getElementById("noteCount").textContent =
+      data.counts.notes_awaiting === null ? "—" : data.counts.notes_awaiting;
+    showAlerts();
+    showPatients();
+    await showDetails(background);
+    setConnection(`LIVE | Updated ${new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+    }).format(new Date())} | refreshes every 15 s`);
+  } catch (error) {
+    setConnection("OFFLINE | " + error.message);
+  } finally {
+    refreshing = false;
   }
 }
 
-document.getElementById("searchInput")
-  .addEventListener("input", renderDashboard);
+document.getElementById("searchInput").addEventListener("input", showPatients);
 
-// Updates this page when another same-origin tab changes browser storage.
-// This is NOT a replacement for authenticated SSE from the Flask server.
-window.addEventListener("storage", event => {
-  if ([
-    VITALS_KEY, NOTES_KEY, ACK_KEY,
-    "careconnect_medicineBeds"
-  ].includes(event.key)) {
-    renderDashboard();
-  }
+document.querySelectorAll(".card[data-go]").forEach(card => {
+  const go = () => {
+    const target = card.dataset.go;
+    if (target.startsWith("#")) document.querySelector(target).scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.location.href = target;
+  };
+  card.addEventListener("click", go);
+  card.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); go(); } });
 });
 
-renderDashboard();
+document.getElementById("deptSelect").addEventListener("change", event => {
+  viewDept = event.target.value;
+  selectedId = null;
+  document.getElementById("searchInput").value = "";
+  refresh();
+});
+
+CareConnect.ready.then(async () => {
+  viewDept = await CareConnect.fillDepartments(document.getElementById("deptSelect"));
+  refresh();
+  setInterval(() => refresh(true), REFRESH_MS);
+});
 </script>
 
 </body>
