@@ -2,210 +2,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+  <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CareConnect - SOAP Clinical Notes</title>
-<style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-}
-body {
-  background: #f5f8fa;
-  color: #1e293b;
-}
-header {
-  background: #14365a;
-  color: white;
-  padding: 15px 25px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.brand { font-size: 24px; font-weight: bold; }
-.brand span {
-  color: #b9cddd;
-  font-size: 18px;
-  font-weight: normal;
-}
-.doctor-name { font-size: 13px; }
-.container { padding: 25px 30px; }
-h2 {
-  color: #14365a;
-  font-size: 23px;
-  margin-bottom: 18px;
-}
-h3 {
-  color: #14365a;
-  margin-bottom: 15px;
-  font-size: 17px;
-}
-.panel {
-  background: white;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  padding: 22px;
-  margin-bottom: 20px;
-}
-.patient-banner {
-  background: #e8eff6;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
-  padding: 18px 20px;
-  margin-bottom: 20px;
-}
-.banner-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  flex-wrap: wrap;
-}
-.patient-banner p {
-  margin-top: 12px;
-  color: #334155;
-  font-size: 13px;
-}
-label {
-  display: block;
-  margin-bottom: 7px;
-  color: #475569;
-  font-size: 13px;
-}
-select, textarea {
-  width: 100%;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: white;
-  padding: 11px;
-  color: #1e293b;
-  font-size: 14px;
-}
-select { max-width: 440px; }
-textarea {
-  resize: vertical;
-  min-height: 160px;
-  line-height: 1.5;
-}
-textarea:focus, select:focus {
-  outline: 1px solid #2b70b8;
-  border-color: #2b70b8;
-}
-textarea:disabled { background: #f1f5f9; }
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
-.form-group { margin-bottom: 5px; }
-.form-group small {
-  display: block;
-  color: #64748b;
-  margin-top: 6px;
-  font-size: 12px;
-}
-.status {
-  display: inline-block;
-  padding: 7px 14px;
-  border-radius: 15px;
-  font-size: 12px;
-  font-weight: bold;
-}
-.draft { background: #e2e8f0; color: #334155; }
-.submitted { background: #dbeafe; color: #1d4ed8; }
-.approved { background: #dcfce7; color: #166534; }
-.returned { background: #fef3c7; color: #92400e; }
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 22px;
-  flex-wrap: wrap;
-}
-.btn {
-  border: none;
-  border-radius: 5px;
-  background: #2b70b8;
-  color: white;
-  padding: 11px 24px;
-  font-size: 14px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.btn:hover { background: #215a96; }
-.btn-secondary {
-  background: #64748b;
-}
-.btn-secondary:hover { background: #475569; }
-.btn-outline {
-  background: white;
-  color: #14365a;
-  border: 1px solid #cbd5e1;
-}
-.btn-outline:hover { background: #e8eff6; }
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.feedback {
-  margin-top: 16px;
-  padding: 12px;
-  border-radius: 5px;
-  display: none;
-  font-size: 13px;
-}
-.feedback.success {
-  display: block;
-  color: #166534;
-  background: #dcfce7;
-}
-.feedback.error {
-  display: block;
-  color: #b91c1c;
-  background: #fee2e2;
-}
-.table-wrap { overflow-x: auto; }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-th, td {
-  padding: 12px 10px;
-  text-align: left;
-  border-bottom: 1px solid #cbd5e1;
-}
-th { background: #e8eff6; color: #14365a; }
-.empty {
-  text-align: center;
-  color: #64748b;
-  padding: 20px;
-}
-.notice {
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 14px;
-}
-@media (max-width: 750px) {
-  header { flex-wrap: wrap; padding: 14px; }
-  .brand { font-size: 19px; }
-  .brand span { font-size: 14px; }
-  .container { padding: 18px 12px; }
-  .form-grid { grid-template-columns: 1fr; gap: 18px; }
-  .actions { flex-direction: column; }
-  .actions .btn { width: 100%; }
-}
-</style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
 
-<body>
+<body class="page-soap">
 
 <header>
   <div class="brand">
-    CareConnect <span>| Clinical Notes</span>
+    CareConnect <span>Clinical Notes</span>
   </div>
   <div class="doctor-name" id="currentUser"></div>
 </header>
@@ -216,14 +24,21 @@ th { background: #e8eff6; color: #14365a; }
 
   <div class="patient-banner">
     <div class="banner-row">
-      <div>
-        <label for="patientSelect">Select Patient</label>
-        <select id="patientSelect"></select>
+      <div class="banner-pickers">
+        <div>
+          <label for="deptSelect">Department</label>
+          <select id="deptSelect"></select>
+        </div>
+        <div>
+          <label for="patientSelect">Select Patient</label>
+          <select id="patientSelect"></select>
+        </div>
       </div>
-      <span class="status draft" id="noteStatus">DRAFT</span>
+      <span><span class="status draft" id="noteStatus">DRAFT</span><span class="unsaved" id="unsavedMark" hidden>Unsaved changes</span></span>
     </div>
 
     <p id="patientDetails">Select a patient to begin.</p>
+    <p class="view-only" id="viewOnly" hidden></p>
   </div>
 
   <section class="panel">
@@ -244,6 +59,7 @@ th { background: #e8eff6; color: #14365a; }
           <textarea id="subjective" maxlength="2000"
             placeholder="Patient-reported symptoms, complaints, and history..."></textarea>
           <small>What the patient reports.</small>
+          <small class="counter" id="subjectiveCount">0 / 2000</small>
         </div>
 
         <div class="form-group">
@@ -253,6 +69,7 @@ th { background: #e8eff6; color: #14365a; }
           <textarea id="objective" maxlength="2000"
             placeholder="Vital signs, examination findings, and observations..."></textarea>
           <small>Measurable findings and clinical observations.</small>
+          <small class="counter" id="objectiveCount">0 / 2000</small>
         </div>
 
         <div class="form-group">
@@ -262,6 +79,7 @@ th { background: #e8eff6; color: #14365a; }
           <textarea id="assessment" maxlength="2000"
             placeholder="Clinical assessment and findings..."></textarea>
           <small>The doctor's clinical assessment.</small>
+          <small class="counter" id="assessmentCount">0 / 2000</small>
         </div>
 
         <div class="form-group">
@@ -271,6 +89,7 @@ th { background: #e8eff6; color: #14365a; }
           <textarea id="plan" maxlength="2000"
             placeholder="Proposed investigations, monitoring, and care plan..."></textarea>
           <small>Next steps proposed by the doctor.</small>
+          <small class="counter" id="planCount">0 / 2000</small>
         </div>
 
       </div>
@@ -286,6 +105,11 @@ th { background: #e8eff6; color: #14365a; }
           Save Draft
         </button>
 
+        <button type="button" class="btn btn-outline"
+                id="withdrawBtn" hidden>
+          Withdraw Submission
+        </button>
+
         <button type="submit" class="btn"
                 id="submitBtn">
           Submit for Review
@@ -297,13 +121,13 @@ th { background: #e8eff6; color: #14365a; }
     </form>
 
     <p class="notice">
-      Demo mode: Submitted notes are locked. Senior review
-      is outside the current UC-01 to UC-07 scope.
+      Submitted notes are locked until another doctor in your department approves
+      or returns them (see Note Review). Approved notes cannot be changed.
     </p>
   </section>
 
   <section class="panel">
-    <h3>My Clinical Notes</h3>
+    <h3 id="notesTitle">My Clinical Notes</h3>
 
     <div class="table-wrap">
       <table>
@@ -324,124 +148,70 @@ th { background: #e8eff6; color: #14365a; }
 
 </main>
 
-<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
 <script>
-// UC-07 frontend prototype.
-// Flask must handle authentication, authorization, note revisions,
-// authoritative storage, and submission for senior review.
+// UC-07: SOAP notes are stored on the server (/api/notes). The server checks the author,
+// the note status and the department; this page only mirrors those rules for feedback.
 
-const AUTHOR = "Dr. Farhana Islam";
-const NOTES_KEY = "careconnect_uc07_notes";
-const VITALS_KEY = "careconnect_uc05_vitals_B12";
+const fields = ["subjective", "objective", "assessment", "plan"];
 
-const fields = [
-  "subjective", "objective", "assessment", "plan"
-];
+let currentUser = null;
+let patients = [];
+let notes = [];
+let currentNote = null;   // the note open in the form, or null for a new note
+let busy = false;
+let savedText = "";       // form contents as last loaded or saved, to detect unsaved changes
+let lastPatientValue = "";
+let viewDept = null;      // department whose patients are listed (default: the doctor's own)
 
-let currentNoteId = null;
-let notes = loadNotes();
-
-function readJSON(key, fallback) {
-  try {
-    const data = JSON.parse(localStorage.getItem(key));
-    return data === null ? fallback : data;
-  } catch {
-    return fallback;
-  }
+function ownDepartment() {
+  return viewDept === currentUser.department;
 }
 
-function loadNotes() {
-  const saved = readJSON(NOTES_KEY, []);
-  return Array.isArray(saved) ? saved : [];
+function formText() {
+  return fields.map(id => document.getElementById(id).value.trim()).join("\n---\n");
 }
 
-function saveAllNotes() {
-  try {
-    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
-    return true;
-  } catch {
-    showMessage("Could not save the note in browser storage.", "error");
-    return false;
-  }
+function markSaved() {
+  savedText = formText();
+  updateDirty();
 }
 
-function getPatients() {
-  const beds = readJSON("careconnect_medicineBeds", null);
+function isDirty() {
+  return canEdit(currentNote) && formText() !== savedText;
+}
 
-  if (Array.isArray(beds)) {
-    return beds.filter(b => b.patient).map(b => ({
-      bed: b.id,
-      name: b.patient,
-      department: "Medicine"
-    }));
-  }
+function updateDirty() {
+  document.getElementById("unsavedMark").hidden = !isDirty();
+}
 
-  // Fictional demonstration records when the admission
-  // page has not yet saved anything.
-  return [
-    {bed:"B12", name:"Rahim Uddin", department:"Medicine"},
-    {bed:"B03", name:"K. Das", department:"Medicine"},
-    {bed:"B06", name:"N. Begum", department:"Medicine"}
-  ];
+function updateCounters() {
+  fields.forEach(id => {
+    const length = document.getElementById(id).value.length;
+    const counter = document.getElementById(id + "Count");
+    counter.textContent = `${length} / 2000`;
+    counter.classList.toggle("near", length > 1800);
+  });
+}
+
+// Ask before throwing away typed text. Returns true when it is fine to continue.
+function confirmDiscard() {
+  return !isDirty() || window.confirm("You have unsaved changes in this note. Discard them?");
+}
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false
+  }).format(date);
 }
 
 function selectedPatient() {
-  const bed = document.getElementById("patientSelect").value;
-  return getPatients().find(patient => patient.bed === bed);
-}
-
-function populatePatients() {
-  const select = document.getElementById("patientSelect");
-  const patients = getPatients();
-  select.innerHTML = "";
-
-  patients.forEach(patient => {
-    const option = document.createElement("option");
-    option.value = patient.bed;
-    option.textContent =
-      patient.bed + " | " + patient.name;
-    select.appendChild(option);
-  });
-
-  if (!patients.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "No admitted patients";
-    select.appendChild(option);
-  } else if (patients.some(p => p.bed === "B12")) {
-    select.value = "B12";
-  }
-}
-
-function getObjectiveText(patient) {
-  if (!patient) return "";
-
-  if (patient.bed === "B12" &&
-      patient.name === "Rahim Uddin") {
-
-    const defaultVitals = [{
-      temp:38.6, pulse:112, systolic:98, diastolic:62,
-      spo2:93, resp:24, ews:9
-    }];
-
-    const saved = readJSON(VITALS_KEY, defaultVitals);
-    const vital = Array.isArray(saved) ? saved[0] : null;
-
-    if (vital) {
-      return [
-        "Latest recorded vital signs:",
-        "Temperature: " + vital.temp + " °C",
-        "Pulse: " + vital.pulse + " bpm",
-        "Blood pressure: " +
-          vital.systolic + "/" + vital.diastolic + " mmHg",
-        "SpO2: " + vital.spo2 + "%",
-        "Respiratory rate: " + vital.resp + "/min",
-        "Demo EWS: " + vital.ews
-      ].join("\n");
-    }
-  }
-
-  return "";
+  const id = document.getElementById("patientSelect").value;
+  return patients.find(p => String(p.id) === id) || null;
 }
 
 function setStatus(status) {
@@ -460,266 +230,367 @@ function clearMessage() {
   document.getElementById("feedback").className = "feedback";
 }
 
-function setEditable(editable) {
-  fields.forEach(id => {
-    document.getElementById(id).disabled = !editable;
-  });
+function canEdit(note) {
+  if (!ownDepartment()) return false;   // other departments are read only
+  return !note || (note.author_id === currentUser.id && ["Draft", "Returned"].includes(note.status));
+}
 
-  document.getElementById("saveDraftBtn").disabled = !editable;
-  document.getElementById("submitBtn").disabled = !editable;
+function setEditable(editable) {
+  fields.forEach(id => { document.getElementById(id).disabled = !editable; });
+  document.getElementById("saveDraftBtn").disabled = !editable || busy;
+  document.getElementById("submitBtn").disabled = !editable || busy;
+  const withdraw = document.getElementById("withdrawBtn");
+  withdraw.hidden = !(currentNote && currentNote.author_id === currentUser.id && currentNote.status === "Submitted");
+  withdraw.disabled = busy;
+}
+
+function noReviewerText(note) {
+  return note && note.status === "Submitted" && note.reviewers_available === 0
+    ? " There is no other active doctor in your department, so nobody can review it yet. " +
+      "You can withdraw it and keep it as a draft, or ask the administrator about a reviewer."
+    : "";
 }
 
 function collectFields() {
   const data = {};
-  fields.forEach(id => {
-    data[id] = document.getElementById(id).value.trim();
-  });
+  fields.forEach(id => { data[id] = document.getElementById(id).value.trim(); });
   return data;
 }
 
 function fillFields(note) {
-  fields.forEach(id => {
-    document.getElementById(id).value = note[id] || "";
-  });
+  fields.forEach(id => { document.getElementById(id).value = note[id] || ""; });
+  updateCounters();
 }
 
 function updatePatientDetails() {
   const patient = selectedPatient();
-  document.getElementById("patientDetails").textContent =
-    patient ?
-      "Bed " + patient.bed +
-      " | " + patient.name +
-      " | Department: " + patient.department +
-      " | Author: " + AUTHOR :
-      "No patient selected.";
+  const author = currentNote ? currentNote.author_name : currentUser.full_name;
+  document.getElementById("patientDetails").textContent = patient
+    ? `Bed ${patient.bed_id} | ${patient.full_name}, ${patient.age}, ${patient.gender} | ` +
+      `Department: ${patient.department} | Diagnosis: ${patient.diagnosis} | Author: ${author}`
+    : "No patient selected.";
 }
 
-function newNote() {
-  currentNoteId = null;
+async function latestVitalsText(patient) {
+  try {
+    const data = await CareConnect.api(`/api/patients/${patient.id}/vitals?limit=1`);
+    const v = data.vitals[0];
+    if (!v) return "";
+    return [
+      `Latest recorded vital signs (${formatTime(v.recorded_at)}):`,
+      `Temperature: ${CareConnect.temp(v.temperature)} °C`,
+      `Pulse: ${v.pulse} bpm`,
+      `Blood pressure: ${v.systolic}/${v.diastolic} mmHg`,
+      `SpO2: ${v.spo2}%`,
+      `Respiratory rate: ${v.resp_rate}/min`,
+      `EWS: ${v.ews} (${v.risk})`
+    ].join("\n");
+  } catch (_) {
+    return "";
+  }
+}
 
+async function newNote() {
+  currentNote = null;
   const patient = selectedPatient();
-
-  fillFields({
-    subjective: "",
-    objective: getObjectiveText(patient),
-    assessment: "",
-    plan: ""
-  });
-
+  fillFields({});
   setStatus("Draft");
-  setEditable(Boolean(patient));
+  setEditable(Boolean(patient) && ownDepartment());
   clearMessage();
   updatePatientDetails();
-}
-
-function validateForSubmission(data) {
-  for (const field of fields) {
-    if (!data[field]) {
-      document.getElementById(field).focus();
-      showMessage(
-        "Please complete all four SOAP sections before submitting.",
-        "error"
-      );
-      return false;
-    }
-
-    if (data[field].length > 2000) {
-      showMessage(
-        "Each SOAP section must be 2,000 characters or less.",
-        "error"
-      );
-      return false;
+  markSaved();
+  if (patient && ownDepartment()) {
+    const objective = await latestVitalsText(patient);
+    // Only prefill if the user has not started typing and is still on the same new note.
+    const box = document.getElementById("objective");
+    if (!currentNote && selectedPatient() === patient && !box.value) {
+      box.value = objective;
+      markSaved();   // the prefilled template is not an unsaved change
     }
   }
-  return true;
+  updateCounters();
 }
 
-function generateNoteId() {
-  return "N" + Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 6);
-}
-
-function saveNote(status) {
+async function loadNotes() {
   const patient = selectedPatient();
+  if (!patient) { notes = []; renderNotes(); return; }
+  try {
+    // Own department: my notes (including drafts). Other departments: everyone's finished notes.
+    const data = await CareConnect.api(`/api/notes?patient_id=${patient.id}&mine=${ownDepartment() ? 1 : 0}`);
+    if (selectedPatient() === patient) { notes = data.notes; renderNotes(); }
+  } catch (error) {
+    showMessage("Could not load notes: " + error.message, "error");
+  }
+}
 
+function setBusy(value) {
+  busy = value;
+  setEditable(canEdit(currentNote) && Boolean(selectedPatient()));
+}
+
+async function saveNote(submit) {
+  const patient = selectedPatient();
   if (!patient) {
     showMessage("Please select an admitted patient.", "error");
     return;
   }
-
+  if (!ownDepartment()) {
+    showMessage(`View only: you can write notes for ${currentUser.department} patients only.`, "error");
+    return;
+  }
   const data = collectFields();
-
-  if (status === "Submitted" &&
-      !validateForSubmission(data)) {
-    return;
+  if (submit) {
+    const missing = fields.find(id => !data[id]);
+    if (missing) {
+      document.getElementById(missing).focus();
+      showMessage("Please complete all four SOAP sections before submitting.", "error");
+      return;
+    }
   }
 
-  let note = notes.find(n => n.id === currentNoteId);
-
-  if (note && (
-    note.author !== AUTHOR ||
-    !["Draft", "Returned"].includes(note.status)
-  )) {
-    showMessage("This note cannot be edited.", "error");
-    return;
-  }
-
-  const now = new Date().toLocaleString();
-
-  if (!note) {
-    note = {
-      id: generateNoteId(),
-      bed: patient.bed,
-      patient: patient.name,
-      author: AUTHOR,
-      status: "Draft",
-      createdAt: now
-    };
-    notes.push(note);
-  }
-
-  Object.assign(note, data, {
-    status: status,
-    updatedAt: now
-  });
-
-  if (!saveAllNotes()) return;
-
-  currentNoteId = note.id;
-  setStatus(status);
-  setEditable(status !== "Submitted");
-  renderNotes();
-
-  if (status === "Draft") {
-    showMessage("Draft saved in this browser.", "success");
-  } else {
-    showMessage(
-      "Note submitted and locked (demo). " +
-      "Senior review is not implemented yet.",
-      "success"
-    );
+  setBusy(true);
+  try {
+    let note = currentNote;
+    if (!note) {
+      note = (await CareConnect.api("/api/notes", {
+        method: "POST", body: { patient_id: patient.id, ...data }
+      })).note;
+    } else if (!submit) {
+      note = (await CareConnect.api(`/api/notes/${note.id}`, { method: "PUT", body: data })).note;
+    }
+    if (submit) {
+      note = (await CareConnect.api(`/api/notes/${note.id}/submit`, { method: "POST", body: data })).note;
+    }
+    currentNote = note;
+    setStatus(note.status);
+    markSaved();
+    const warning = noReviewerText(note);
+    showMessage(submit
+      ? "Note submitted for senior review. It is locked until a reviewer approves or returns it." + warning
+      : `Draft saved at ${formatTime(note.updated_at)}.`, warning ? "error" : "success");
+    CareConnect.refreshBadges();
+  } catch (error) {
+    showMessage("Not saved: " + error.message, "error");
+  } finally {
+    setBusy(false);
+    updatePatientDetails();
+    await loadNotes();
   }
 }
 
-function openNote(id) {
-  const note = notes.find(n => n.id === id);
-  if (!note) return;
+async function openNote(id, skipGuard) {
+  if (!skipGuard && !confirmDiscard()) return;
+  try {
+    const note = (await CareConnect.api(`/api/notes/${id}`)).note;
+    const select = document.getElementById("patientSelect");
+    if (String(note.patient_id) !== select.value && patients.some(p => p.id === note.patient_id)) {
+      select.value = String(note.patient_id);
+      await loadNotes();
+    }
+    currentNote = note;
+    fillFields(note);
+    setStatus(note.status);
+    setEditable(canEdit(note));
+    updatePatientDetails();
+    markSaved();
+    lastPatientValue = select.value;
 
-  const select = document.getElementById("patientSelect");
+    const review = note.latest_review;
+    if (note.status === "Returned" && review) {
+      showMessage(`Returned by ${review.reviewer_name} on ${formatTime(review.reviewed_at)}: ${review.comment}`,
+        "error");
+    } else if (note.status === "Approved" && review) {
+      showMessage(`Approved by ${review.reviewer_name} on ${formatTime(review.reviewed_at)}` +
+        (review.comment ? `: ${review.comment}` : "."), "success");
+    } else if (note.status === "Draft" && review) {
+      showMessage(`Earlier review by ${review.reviewer_name}: ${review.comment}`, "error");
+    } else if (note.status === "Submitted" && note.author_id === currentUser.id) {
+      const warning = noReviewerText(note);
+      showMessage("Submitted and waiting for senior review." + (warning ||
+        " Use Withdraw Submission if you need to change it."), warning ? "error" : "success");
+    } else if (!canEdit(note)) {
+      showMessage("This note is read-only.", "success");
+    } else {
+      clearMessage();
+    }
+    document.querySelector(".patient-banner").scrollIntoView({ behavior: "smooth" });
+  } catch (error) {
+    showMessage("Could not open note: " + error.message, "error");
+  }
+}
 
-  if (![...select.options].some(o => o.value === note.bed)) {
-    showMessage(
-      "The patient's active admission is not available.",
-      "error"
-    );
+async function deleteDraft(note, button) {
+  // Two clicks instead of a browser confirm() dialog.
+  if (button.dataset.confirm !== "1") {
+    button.dataset.confirm = "1";
+    button.textContent = "Confirm delete";
+    setTimeout(() => { button.dataset.confirm = ""; button.textContent = "Delete"; }, 4000);
     return;
   }
-
-  select.value = note.bed;
-  currentNoteId = note.id;
-
-  fillFields(note);
-  setStatus(note.status);
-
-  const editable =
-    note.author === AUTHOR &&
-    ["Draft", "Returned"].includes(note.status);
-
-  setEditable(editable);
-  updatePatientDetails();
-
-  if (note.status === "Returned" && note.reviewComment) {
-    showMessage(
-      "Reviewer feedback: " + note.reviewComment,
-      "error"
-    );
-  } else if (!editable) {
-    showMessage("This note is read-only.", "success");
-  } else {
-    clearMessage();
+  try {
+    await CareConnect.api(`/api/notes/${note.id}`, { method: "DELETE" });
+    if (currentNote && currentNote.id === note.id) { currentNote = null; await newNote(); }
+    showMessage("Draft deleted.", "success");
+  } catch (error) {
+    showMessage("Could not delete: " + error.message, "error");
   }
-
-  document.querySelector(".patient-banner")
-    .scrollIntoView({behavior:"smooth"});
+  await loadNotes();
 }
 
 function renderNotes() {
   const table = document.getElementById("notesTable");
   table.innerHTML = "";
 
-  const patient = selectedPatient();
-
-  const filtered = notes.filter(note =>
-    note.author === AUTHOR &&
-    patient &&
-    note.bed === patient.bed &&
-    note.patient === patient.name
-  );
-
-  filtered.slice().reverse().forEach(note => {
+  notes.forEach(note => {
     const row = document.createElement("tr");
-
-    [
-      note.id, note.patient, note.author,
-      note.status, note.updatedAt || note.createdAt
-    ].forEach(value => {
-      const cell = document.createElement("td");
-      cell.textContent = value || "";
-      row.appendChild(cell);
-    });
+    ["N" + note.id, note.patient_name, note.author_name, note.status, formatTime(note.updated_at)]
+      .forEach((value, index) => {
+        const cell = document.createElement("td");
+        if (index === 3) {
+          const badge = document.createElement("span");
+          badge.className = "status " + String(value).toLowerCase();
+          badge.textContent = value;
+          cell.appendChild(badge);
+        } else {
+          cell.textContent = value || "";
+        }
+        row.appendChild(cell);
+      });
 
     const actionCell = document.createElement("td");
-    const button = document.createElement("button");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn btn-outline";
+    open.textContent = canEdit(note) ? "Edit" : "View";
+    open.addEventListener("click", () => openNote(note.id));
+    actionCell.appendChild(open);
 
-    button.className = "btn btn-outline";
-    button.textContent =
-      ["Draft", "Returned"].includes(note.status)
-        ? "Edit" : "View";
-
-    button.addEventListener("click", () => openNote(note.id));
-    actionCell.appendChild(button);
+    if (note.status === "Draft" && !note.submitted_at) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn btn-outline";
+      del.style.marginLeft = "6px";
+      del.textContent = "Delete";
+      del.addEventListener("click", () => deleteDraft(note, del));
+      actionCell.appendChild(del);
+    }
     row.appendChild(actionCell);
-
     table.appendChild(row);
   });
 
-  if (!filtered.length) {
+  if (!notes.length) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 6;
     cell.className = "empty";
-    cell.textContent = "No clinical notes for this patient.";
+    cell.textContent = selectedPatient() ? "No clinical notes for this patient." : "Select a patient.";
     row.appendChild(cell);
     table.appendChild(row);
   }
 }
 
-document.getElementById("patientSelect")
-  .addEventListener("change", () => {
-    newNote();
-    renderNotes();
+async function loadPatients(wanted) {
+  const select = document.getElementById("patientSelect");
+  patients = (await CareConnect.api(`/api/patients?department=${encodeURIComponent(viewDept)}&status=Admitted`)).patients;
+  const viewOnly = document.getElementById("viewOnly");
+  viewOnly.hidden = ownDepartment();
+  viewOnly.textContent = ownDepartment() ? "" :
+    `You are viewing ${viewDept} (read only). Notes can only be written by ${viewDept} doctors.`;
+  document.getElementById("notesTitle").textContent = ownDepartment() ? "My Clinical Notes" : `Clinical Notes: ${viewDept}`;
+
+  select.innerHTML = "";
+  patients.forEach(p => {
+    const option = document.createElement("option");
+    option.value = String(p.id);
+    option.textContent = `${p.bed_id} | ${p.full_name}`;
+    select.appendChild(option);
   });
+  if (!patients.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = `No admitted ${viewDept} patients`;
+    select.appendChild(option);
+  }
 
-document.getElementById("newNoteBtn")
-  .addEventListener("click", newNote);
+  if (wanted && patients.some(p => String(p.id) === String(wanted))) select.value = String(wanted);
+}
 
-document.getElementById("saveDraftBtn")
-  .addEventListener("click", () => saveNote("Draft"));
+document.getElementById("patientSelect").addEventListener("change", async event => {
+  if (!confirmDiscard()) { event.target.value = lastPatientValue; return; }
+  lastPatientValue = event.target.value;
+  await newNote();
+  await loadNotes();
+});
+document.getElementById("newNoteBtn").addEventListener("click", () => {
+  if (!ownDepartment()) {
+    showMessage(`View only: you can write notes for ${currentUser.department} patients only.`, "error");
+    return;
+  }
+  if (confirmDiscard()) newNote();
+});
+document.getElementById("deptSelect").addEventListener("change", async event => {
+  if (!confirmDiscard()) { event.target.value = viewDept; return; }
+  viewDept = event.target.value;
+  currentNote = null;
+  await loadPatients("");
+  lastPatientValue = document.getElementById("patientSelect").value;
+  await newNote();
+  await loadNotes();
+});
+document.getElementById("withdrawBtn").addEventListener("click", async () => {
+  if (!currentNote) return;
+  setBusy(true);
+  try {
+    const note = (await CareConnect.api(`/api/notes/${currentNote.id}/withdraw`, { method: "POST" })).note;
+    currentNote = note;
+    setStatus(note.status);
+    showMessage("Submission withdrawn. The note is a draft again and can be edited.", "success");
+    CareConnect.refreshBadges();
+  } catch (error) {
+    showMessage("Could not withdraw: " + error.message, "error");
+  } finally {
+    setBusy(false);
+    markSaved();
+    await loadNotes();
+  }
+});
+fields.forEach(id => document.getElementById(id).addEventListener("input", () => {
+  updateCounters();
+  updateDirty();
+}));
+window.addEventListener("beforeunload", event => {
+  if (isDirty()) { event.preventDefault(); event.returnValue = ""; }
+});
+document.getElementById("saveDraftBtn").addEventListener("click", () => saveNote(false));
+document.getElementById("soapForm").addEventListener("submit", event => {
+  event.preventDefault();
+  saveNote(true);
+});
+document.getElementById("backBtn").addEventListener("click", () => {
+  window.location.href = "doctor.html";
+});
 
-document.getElementById("soapForm")
-  .addEventListener("submit", event => {
-    event.preventDefault();
-    saveNote("Submitted");
-  });
-
-document.getElementById("backBtn")
-  .addEventListener("click", () => {
-    window.location.href = "doctor.html";
-  });
-
-populatePatients();
-newNote();
-renderNotes();
+CareConnect.ready.then(async user => {
+  currentUser = user;
+  try {
+    // ?patient=<id> preselects a patient (and its department); ?note=<id> opens a note.
+    const wanted = new URLSearchParams(window.location.search).get("patient");
+    let department = null;
+    if (wanted) {
+      try { department = (await CareConnect.api(`/api/patients/${encodeURIComponent(wanted)}`)).patient.department; }
+      catch (_) { /* unknown patient: use the doctor's own department */ }
+    }
+    viewDept = await CareConnect.fillDepartments(document.getElementById("deptSelect"), { selected: department });
+    await loadPatients(wanted);
+    lastPatientValue = document.getElementById("patientSelect").value;
+    await newNote();
+    await loadNotes();
+    const noteId = new URLSearchParams(window.location.search).get("note");
+    if (noteId) await openNote(noteId, true);
+  } catch (error) {
+    showMessage("Could not load patients: " + error.message, "error");
+  }
+});
 </script>
 
 </body>
