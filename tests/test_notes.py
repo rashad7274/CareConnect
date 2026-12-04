@@ -134,3 +134,106 @@ class NotesTestCase(CareConnectTestCase):
         note_id = self.create(subjective="a").get_json()["note"]["id"]
         self.assertEqual(self.client.delete(f"/api/notes/{note_id}").status_code, 200)
         self.assertEqual(self.client.get(f"/api/notes/{note_id}").status_code, 404)
+
+    # --- review queue --------------------------------------------------------
+
+    def test_queue_shows_only_reviewable_notes(self):
+        note = self.submitted_note()
+        queue = self.client.get("/api/reviews/queue").get_json()["notes"]
+        self.assertEqual([n["id"] for n in queue], [note["id"]])
+        self.assertEqual(queue[0]["author_name"], "Dr. Farhana Islam")
+        # Dashboard count follows the same rules.
+        self.assertEqual(self.client.get("/api/dashboard").get_json()["counts"]["notes_awaiting"], 1)
+
+        self.as_user("dr.farhana")  # the author sees nothing
+        self.assertEqual(self.client.get("/api/reviews/queue").get_json()["notes"], [])
+        self.assertEqual(self.client.get("/api/dashboard").get_json()["counts"]["notes_awaiting"], 0)
+        self.as_user("dr.imran")  # other department
+        self.assertEqual(self.client.get("/api/reviews/queue").get_json()["notes"], [])
+
+    def test_any_other_doctor_of_department_can_review(self):
+        self.as_user("dr.anwar")
+        note_id = self.create(**FULL).get_json()["note"]["id"]
+        self.client.post(f"/api/notes/{note_id}/submit")
+        note = self.client.get(f"/api/notes/{note_id}").get_json()["note"]
+        self.as_user("dr.farhana")
+        self.assertEqual([n["id"] for n in self.client.get("/api/reviews/queue").get_json()["notes"]], [note_id])
+        self.assertEqual(self.review(note, "Approved").status_code, 200)
+
+    def test_cannot_review_own_note(self):
+        self.as_user("dr.anwar")
+        note_id = self.create(**FULL).get_json()["note"]["id"]
+        self.client.post(f"/api/notes/{note_id}/submit")
+        note = self.client.get(f"/api/notes/{note_id}").get_json()["note"]
+        self.assertEqual(self.review(note, "Approved").status_code, 403)
+
+    def test_other_department_cannot_review(self):
+        note = self.submitted_note()
+        self.as_user("dr.imran")
+        self.assertEqual(self.review(note, "Approved").status_code, 403)
+
+    # --- review decisions ----------------------------------------------------
+
+    def test_approve_locks_note(self):
+        note = self.submitted_note()
+        response = self.review(note, "Approved")
+        self.assertEqual(response.status_code, 200)
+        approved = response.get_json()["note"]
+        self.assertEqual(approved["status"], "Approved")
+        self.assertEqual(approved["latest_review"]["reviewer_name"], "Dr. Anwar Rahman")
+        self.assertEqual(self.review(approved, "Returned", "late").status_code, 409)
+        self.as_user("dr.farhana")
+        self.assertEqual(self.client.put(f"/api/notes/{note['id']}", json=FULL).status_code, 409)
+        self.assertEqual(self.client.delete(f"/api/notes/{note['id']}").status_code, 409)
+
+    def test_return_requires_comment(self):
+        note = self.submitted_note()
+        self.assertEqual(self.review(note, "Returned", "   ").status_code, 400)
+        self.assertEqual(self.review(note, "Maybe").status_code, 400)
+        self.assertEqual(self.review(note, "Approved", "x" * 2001).status_code, 400)
+
+    def test_return_then_resubmit_keeps_history(self):
+        note = self.submitted_note()
+        self.assertEqual(self.review(note, "Returned", "Add oxygen plan").status_code, 200)
+
+        self.as_user("dr.farhana")
+        returned = self.client.get(f"/api/notes/{note['id']}").get_json()["note"]
+        self.assertEqual(returned["status"], "Returned")
+        self.assertEqual(returned["latest_review"]["comment"], "Add oxygen plan")
+        edited = self.client.put(f"/api/notes/{note['id']}", json={**FULL, "plan": "Add O2"})
+        self.assertEqual(edited.get_json()["note"]["status"], "Draft")
+        self.assertEqual(self.client.post(f"/api/notes/{note['id']}/submit").status_code, 200)
+        # A draft that was submitted before is part of the record and cannot be deleted.
+        self.as_user("dr.anwar")
+        resubmitted = self.client.get(f"/api/notes/{note['id']}").get_json()["note"]
+        self.assertEqual(self.review(resubmitted, "Approved").status_code, 200)
+
+        history = self.client.get(f"/api/notes/{note['id']}").get_json()["note"]["reviews"]
+        self.assertEqual([r["decision"] for r in history], ["Approved", "Returned"])
+
+    def test_returned_then_edited_note_cannot_be_deleted(self):
+        note = self.submitted_note()
+        self.review(note, "Returned", "Fix")
+        self.as_user("dr.farhana")
+        self.client.put(f"/api/notes/{note['id']}", json=FULL)
+        self.assertEqual(self.client.delete(f"/api/notes/{note['id']}").status_code, 409)
+
+    def test_stale_review_rejected(self):
+        note = self.submitted_note()
+        response = self.review(note, "Approved", updated_at="2000-01-01T00:00:00Z")
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(response.get_json()["stale"])
+        self.assertEqual(self.review(note, "Approved", updated_at="").status_code, 409)
+        conn = self.db()
+        count = conn.execute("SELECT COUNT(*) FROM note_reviews").fetchone()[0]
+        conn.close()
+        self.assertEqual(count, 0)
+
+    def test_dashboard_lists_notes_for_patient(self):
+        note = self.submitted_note()
+        notes = self.client.get(f"/api/notes?patient_id={self.patient}").get_json()["notes"]
+        self.assertEqual([n["id"] for n in notes], [note["id"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

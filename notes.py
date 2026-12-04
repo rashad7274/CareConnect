@@ -280,3 +280,83 @@ def delete_note(note_id):
     db.execute("DELETE FROM soap_notes WHERE id = ?", (note_id,))
     db.commit()
     return jsonify(deleted=note_id)
+
+
+# --- review ------------------------------------------------------------------
+
+def review_problem(note):
+    """Why the current doctor may not review this note, or None if they may."""
+    me = g.user
+    if note["status"] != "Submitted":
+        return 409, f"This note is {note['status']}, not awaiting review."
+    if note["author_id"] == me["id"]:
+        return 403, "You cannot review your own note."
+    if note["author_department"] != me["department"] or note["department"] != me["department"]:
+        return 403, "You can only review notes from your own department."
+    return None
+
+
+@bp.get("/api/reviews/queue")
+@role_required("Doctor")
+def review_queue():
+    me = g.user
+    rows = get_db().execute(
+        NOTE_SELECT
+        + """ WHERE n.status = 'Submitted' AND n.author_id != :me
+                AND a.department = :department AND p.department = :department
+              ORDER BY n.submitted_at, n.id""",
+        {"me": me["id"], "department": me["department"]},
+    ).fetchall()
+    return jsonify(notes=[to_json(row) for row in rows])
+
+
+@bp.post("/api/notes/<int:note_id>/review")
+@role_required("Doctor")
+def review_note(note_id):
+    note = fetch_note(note_id)
+    if note is None:
+        return jsonify(error="Note not found."), 404
+    problem = review_problem(note)
+    if problem:
+        status, message = problem
+        return jsonify(error=message), status
+
+    data = request.get_json(silent=True) or {}
+    decision = data.get("decision")
+    if decision not in ("Approved", "Returned"):
+        raise ValidationError("Decision must be Approved or Returned.")
+    comment = data.get("comment") or ""
+    if not isinstance(comment, str):
+        raise ValidationError("Comment must be text.")
+    comment = comment.strip()
+    if len(comment) > MAX_COMMENT:
+        raise ValidationError(f"Comment must be {MAX_COMMENT} characters or less.")
+    if decision == "Returned" and not comment:
+        raise ValidationError("A reviewer comment is required when returning a note.")
+    if data.get("updated_at") != note["updated_at"]:
+        return jsonify(error="This note was updated after you opened it. Review the latest version.",
+                       stale=True), 409
+
+    db = get_db()
+    # Only change the note if it is still the version the reviewer saw (guards two reviewers at once).
+    cursor = db.execute(
+        f"""UPDATE soap_notes SET status = ?, updated_at = {NOW}
+            WHERE id = ? AND status = 'Submitted' AND updated_at = ?""",
+        (decision, note_id, note["updated_at"]),
+    )
+    if cursor.rowcount != 1:
+        db.rollback()
+        return jsonify(error="This note was updated after you opened it. Review the latest version.",
+                       stale=True), 409
+    db.execute(
+        "INSERT INTO note_reviews (note_id, reviewer_id, decision, comment) VALUES (?, ?, ?, ?)",
+        (note_id, g.user["id"], decision, comment),
+    )
+    body = f"{decision} by {g.user['full_name']}."
+    if decision == "Returned":
+        body += f" Comment: {comment}"
+    notify(db, [note["author_id"]], "note-" + decision.lower(),
+           f"Note {decision.lower()}: {note['patient_name']} ({note['bed_id']})", body,
+           f"soap.html?note={note_id}")
+    db.commit()
+    return jsonify(note=to_json(fetch_note(note_id), with_history=True))
