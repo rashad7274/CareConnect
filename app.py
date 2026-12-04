@@ -8,12 +8,19 @@ Run:
 import os
 from datetime import timedelta
 
-from flask import Flask, jsonify
+from flask import Flask, g, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 import auth
+import dashboard
+import departments
+import handovers
+import notes
+import notifications
 import patients
 import users
-from db import DATABASE_PATH, close_db, get_db
+import vitals
+from db import DATABASE_PATH, close_db, get_db, upgrade_schema
 
 
 def create_app(config=None):
@@ -30,10 +37,35 @@ def create_app(config=None):
     if config:
         app.config.update(config)
 
+    upgrade_schema(app.config["DATABASE"])
     app.teardown_appcontext(close_db)
     app.register_blueprint(auth.bp)
     app.register_blueprint(users.bp)
     app.register_blueprint(patients.bp)
+    app.register_blueprint(vitals.bp)
+    app.register_blueprint(dashboard.bp)
+    app.register_blueprint(notes.bp)
+    app.register_blueprint(handovers.bp)
+    app.register_blueprint(departments.bp)
+    app.register_blueprint(notifications.bp)
+
+    # API errors are always JSON, so pages can show the message (CareConnect.api reads `error`).
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        if not request.path.startswith("/api/"):
+            return error
+        return jsonify(error=error.description), error.code
+
+    @app.errorhandler(Exception)
+    def unexpected_error(error):
+        # Undo any half-finished change, log the details, and show a safe message.
+        db = g.get("db")
+        if db is not None:
+            db.rollback()
+        app.logger.exception("Unexpected error on %s %s", request.method, request.path)
+        if request.path.startswith("/api/"):
+            return jsonify(error="Something went wrong on the server. Please refresh the page and check before trying again."), 500
+        return "Something went wrong on the server.", 500
 
     @app.route("/")
     def index():
