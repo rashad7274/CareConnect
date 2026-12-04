@@ -1,8 +1,12 @@
 """Create the CareConnect SQLite database and fill it with fictional demo data.
 
 Usage:
-    python seed.py          # create the database (refuses if it already exists)
-    python seed.py --reset  # delete all data and start again
+    python seed.py                 # create the database with the full demo data set
+    python seed.py --reset         # delete all data and start again
+    python seed.py --reset --base  # only the small base data set (the one the tests use)
+
+The base data is below. demo_data.py adds more staff, Surgery patients, history,
+notes in every status and saved handovers on top of it.
 
 All people and patients below are fictional.
 """
@@ -18,15 +22,19 @@ from ews import calculate_ews
 DEMO_PASSWORD = "123456"
 
 USERS = [
-    # username,        full name,            role,     rank, department
-    ("dr.anwar",       "Dr. Anwar Rahman",   "Doctor", 7,    "Medicine"),
-    ("dr.farhana",     "Dr. Farhana Islam",  "Doctor", 2,    "Medicine"),
-    ("dr.imran",       "Dr. Imran Hossain",  "Doctor", 1,    "Surgery"),
-    ("nurse.sadia",    "Sadia Akter",        "Nurse",  None, "Medicine"),
-    ("nurse.mizanur",  "Mizanur Rahman",     "Nurse",  None, "Surgery"),
-    ("admin.tahmina",  "Tahmina Khan",       "Admin",  None, "Administration"),
+    # username,        full name,            role,     department
+    ("dr.anwar",       "Dr. Anwar Rahman",   "Doctor", "Medicine"),
+    ("dr.farhana",     "Dr. Farhana Islam",  "Doctor", "Medicine"),
+    ("dr.imran",       "Dr. Imran Hossain",  "Doctor", "Surgery"),
+    ("nurse.sadia",    "Sadia Akter",        "Nurse",  "Medicine"),
+    ("nurse.mizanur",  "Mizanur Rahman",     "Nurse",  "Surgery"),
+    ("admin.tahmina",  "Tahmina Khan",       "Admin",  "Administration"),
 ]
 INACTIVE_USERS = {"nurse.mizanur"}
+
+# Beds per ward. Bed ids use the department's bed_prefix from schema.sql (B01, S01, C01...).
+BED_COUNTS = {"Medicine": 20, "Surgery": 20, "Cardiology": 12, "Paediatrics": 12,
+              "Orthopaedics": 12, "Gynaecology": 12, "Emergency": 10}
 
 # Same occupied beds as the original admission.html demo board (B12 is left free).
 PATIENTS = [
@@ -55,22 +63,23 @@ def iso_hours_ago(hours):
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def seed(conn):
+def seed(conn, demo=False):
     create_schema(conn)
 
     user_ids = {}
-    for username, full_name, role, rank, department in USERS:
+    for username, full_name, role, department in USERS:
         cursor = conn.execute(
-            """INSERT INTO users (username, password_hash, full_name, role, rank, department, is_active)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (username, generate_password_hash(DEMO_PASSWORD), full_name, role, rank,
+            """INSERT INTO users (username, password_hash, full_name, role, department, is_active)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (username, generate_password_hash(DEMO_PASSWORD), full_name, role,
              department, 0 if username in INACTIVE_USERS else 1),
         )
         user_ids[username] = cursor.lastrowid
 
-    for number in range(1, 21):
-        conn.execute("INSERT INTO beds (id, department) VALUES (?, 'Medicine')", (f"B{number:02d}",))
-        conn.execute("INSERT INTO beds (id, department) VALUES (?, 'Surgery')", (f"S{number:02d}",))
+    for department, prefix in conn.execute(
+            "SELECT name, bed_prefix FROM departments WHERE is_clinical = 1").fetchall():
+        for number in range(1, BED_COUNTS.get(department, 10) + 1):
+            conn.execute("INSERT INTO beds (id, department) VALUES (?, ?)", (f"{prefix}{number:02d}", department))
 
     patient_ids = {}
     for name, age, gender, diagnosis, bed in PATIENTS:
@@ -92,6 +101,10 @@ def seed(conn):
              calculate_ews(temp, pulse, sys_bp, spo2, resp), user_ids[nurse], iso_hours_ago(hours)),
         )
 
+    if demo:
+        from demo_data import add_demo_data
+        add_demo_data(conn, user_ids, patient_ids, DEMO_PASSWORD)
+
     conn.commit()
 
 
@@ -102,18 +115,22 @@ def main():
         print("Run 'python seed.py --reset' to delete all data and recreate it.")
         sys.exit(1)
 
+    demo = "--base" not in sys.argv
     DATABASE_PATH.parent.mkdir(exist_ok=True)
     conn = connect()
     try:
-        seed(conn)
+        seed(conn, demo=demo)
+        users = conn.execute(
+            "SELECT username, full_name, role, department, is_active FROM users ORDER BY role, department, username"
+        ).fetchall()
     finally:
         conn.close()
 
-    print(f"Database created at {DATABASE_PATH}")
+    print(f"Database created at {DATABASE_PATH} ({'full demo' if demo else 'base'} data)")
     print(f"Demo logins (password '{DEMO_PASSWORD}' for all):")
-    for username, full_name, role, _rank, _dept in USERS:
-        note = " (inactive)" if username in INACTIVE_USERS else ""
-        print(f"  {username:<15} {full_name} - {role}{note}")
+    for row in users:
+        note = " (inactive)" if not row["is_active"] else ""
+        print(f"  {row['username']:<15} {row['full_name']} - {row['role']}, {row['department']}{note}")
 
 
 if __name__ == "__main__":

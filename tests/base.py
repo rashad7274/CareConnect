@@ -39,7 +39,22 @@ class CareConnectTestCase(unittest.TestCase):
         return response
 
     def login(self, username, password=seed.DEMO_PASSWORD):
-        return self.client.post("/api/login", json={"username": username, "password": password})
+        response = self.client.post("/api/login", json={"username": username, "password": password})
+        if response.status_code == 200:
+            self.current_login = (username, password)
+        return response
+
+    def as_admin(self, method, path, **kwargs):
+        """Admission changes (admit, edit, transfer, discharge) are Admin-only.
+        Do one request as the admin, then log back in as the previous user."""
+        previous = getattr(self, "current_login", None)
+        self.client.post("/api/logout")
+        self.login("admin.tahmina")
+        response = getattr(self.client, method)(path, **kwargs)
+        self.client.post("/api/logout")
+        if previous:
+            self.login(*previous)
+        return response
 
     def db(self):
         """A direct connection to the test database, for checking what was saved."""
