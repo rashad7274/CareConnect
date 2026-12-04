@@ -31,7 +31,7 @@ PAGE_ROLES = {
     "admin.html": {"Admin"},
     "beds.html": {"Admin"},
     "admission.html": {"Admin"},
-    "vitals.html": {"Nurse", "Doctor"},
+    "vitals.html": {"Nurse"},
     "doctor.html": {"Doctor"},
     "soap.html": {"Doctor"},
     "review.html": {"Doctor"},
@@ -51,7 +51,6 @@ def public_user(row):
         "username": row["username"],
         "full_name": row["full_name"],
         "role": row["role"],
-        "rank": row["rank"],
         "department": row["department"],
         "home": ROLE_HOME[row["role"]],
     }

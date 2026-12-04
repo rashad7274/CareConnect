@@ -29,20 +29,13 @@
                  placeholder="e.g. dr.karim" pattern="[a-z0-9._\-]{3,30}"
                  title="3-30 characters: lowercase letters, numbers, dot, dash or underscore" required>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="role">Role</label>
-            <select id="role" class="form-control" onchange="updateRank()" required>
-              <option value="Nurse">Nurse</option>
-              <option value="Doctor">Doctor</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="rank">Rank</label>
-            <input type="number" id="rank" class="form-control" min="1" max="11" step="1" disabled>
-          </div>
+        <div class="form-group">
+          <label for="role">Role</label>
+          <select id="role" class="form-control" required>
+            <option value="Nurse">Nurse</option>
+            <option value="Doctor">Doctor</option>
+          </select>
         </div>
-        <small id="rankHint" class="field-hint">Only doctors have a rank.</small>
         <div class="form-group">
           <label for="department">Department</label>
           <select id="department" class="form-control" required>
@@ -77,17 +70,6 @@
       box.style.display = text ? 'block' : 'none';
     }
 
-    function updateRank() {
-      const isDoctor = document.getElementById('role').value === 'Doctor';
-      const rank = document.getElementById('rank');
-      rank.disabled = !isDoctor;
-      rank.required = isDoctor;
-      if (!isDoctor) rank.value = '';
-      document.getElementById('rankHint').textContent = isDoctor
-        ? 'Doctors: 1 (most junior) to 11 (Head of Department).'
-        : 'Only doctors have a rank.';
-    }
-
     async function loadDepartments() {
       const select = document.getElementById('department');
       try {
@@ -116,12 +98,10 @@
       }
 
       const role = document.getElementById('role').value;
-      const rankValue = document.getElementById('rank').value;
       const body = {
         full_name: document.getElementById('fullName').value.trim(),
         username: document.getElementById('username').value.trim().toLowerCase(),
         role,
-        rank: role === 'Doctor' && rankValue !== '' ? Number(rankValue) : null,
         department: document.getElementById('department').value,
         password,
       };
@@ -150,7 +130,6 @@
       button.textContent = 'Create account';
     }
 
-    updateRank();
     loadDepartments();
   </script>
 

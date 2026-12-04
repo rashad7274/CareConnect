@@ -309,7 +309,7 @@ function updateBedOptions() {
 function updateDoctorOptions(selectedId) {
   const select = $("doctor");
   select.replaceChildren(...doctors.map(doctor =>
-    new Option(doctor.full_name + " (Rank " + doctor.rank + ")", doctor.id)
+    new Option(doctor.full_name, doctor.id)
   ));
   if (!doctors.length) select.appendChild(new Option("No active doctors in this ward", ""));
   if (selectedId) select.value = String(selectedId);

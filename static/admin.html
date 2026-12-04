@@ -76,7 +76,6 @@
             <th>Username</th>
             <th>Full name</th>
             <th>Role</th>
-            <th>Rank</th>
             <th>Department</th>
             <th>Status</th>
             <th>Actions</th>
@@ -124,12 +123,6 @@
             <option value="Nurse">Nurse</option>
             <option value="Admin">Admin</option>
           </select>
-        </div>
-
-        <div class="form-group">
-          <label for="rank">Rank</label>
-          <input type="number" id="rank" min="1" max="11" step="1">
-          <small id="rankHint">Doctors only: 1 (most junior) to 11 (Head of Department).</small>
         </div>
 
         <div class="form-group">
@@ -236,7 +229,6 @@
             <td>${escapeHTML(user.username)}</td>
             <td>${escapeHTML(user.full_name)}${isSelf ? " (you)" : ""}</td>
             <td>${escapeHTML(user.role)}</td>
-            <td>${user.rank ?? "-"}</td>
             <td>${escapeHTML(user.department)}</td>
             <td>
               <button class="status ${statusClass}" onclick="toggleStatus(${user.id})" ${lock}>
@@ -255,7 +247,7 @@
       if (!visible.length) {
         table.innerHTML = `
           <tr>
-            <td colspan="8" style="text-align:center">No users found</td>
+            <td colspan="7" style="text-align:center">No users found</td>
           </tr>`;
       }
     }
@@ -264,18 +256,11 @@
       displayUsers();
     }
 
-    // Rank only applies to doctors; Admins belong to Administration.
+    // Admins belong to Administration; doctors and nurses to a clinical department.
     function applyRoleRules() {
       const roleSelect = document.getElementById("role");
       const role = roleSelect.value;
-      const rank = document.getElementById("rank");
       const department = document.getElementById("department");
-
-      rank.disabled = role !== "Doctor";
-      if (rank.disabled) rank.value = "";
-      document.getElementById("rankHint").textContent = role === "Doctor"
-        ? "Required: 1 (most junior) to 11 (Head of Department)."
-        : "Only doctors have a rank.";
 
       [...department.options].forEach(option => {
         option.disabled = role === "Admin"
@@ -318,7 +303,6 @@
       document.getElementById("username").value = user.username;
       document.getElementById("password").value = "";
       document.getElementById("role").value = user.role;
-      document.getElementById("rank").value = user.rank ?? "";
       document.getElementById("department").value = user.department;
       document.getElementById("passwordLabel").textContent = "Reset Password";
       document.getElementById("passwordHint").textContent =
@@ -328,13 +312,11 @@
 
     function collectForm() {
       const role = document.getElementById("role").value;
-      const rankValue = document.getElementById("rank").value;
       return {
         full_name: document.getElementById("fullName").value.trim(),
         username: document.getElementById("username").value.trim().toLowerCase(),
         password: document.getElementById("password").value,
         role: role,
-        rank: role === "Doctor" && rankValue !== "" ? Number(rankValue) : null,
         department: document.getElementById("department").value
       };
     }
@@ -348,10 +330,6 @@
       if (editingId === null && !data.password) return "An initial password is required.";
       if (data.password && data.password.length < 6) {
         return "Password must be at least 6 characters.";
-      }
-      if (data.role === "Doctor" &&
-          !(Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 11)) {
-        return "Doctors need a rank from 1 to 11.";
       }
       return "";
     }

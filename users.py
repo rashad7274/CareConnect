@@ -19,15 +19,15 @@ from werkzeug.security import generate_password_hash
 from auth import role_required
 from db import get_db
 from departments import clinical_departments, is_clinical
+from notifications import notify, staff_ids
 
 bp = Blueprint("users", __name__)
 
 ROLES = ("Doctor", "Nurse", "Admin")
-MIN_RANK, MAX_RANK = 1, 11
 MIN_PASSWORD_LENGTH = 6
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]{3,30}$")
 
-USER_COLUMNS = "id, username, full_name, role, rank, department, is_active, created_at"
+USER_COLUMNS = "id, username, full_name, role, department, is_active, created_at"
 
 
 class ValidationError(Exception):
@@ -53,7 +53,6 @@ def clean_user_fields(data, creating):
     role = data.get("role")
     department = data.get("department")
     password = str(data.get("password") or "")
-    rank = data.get("rank")
 
     if not full_name:
         raise ValidationError("Full name is required.")
@@ -74,18 +73,6 @@ def clean_user_fields(data, creating):
     elif not is_clinical(department):
         raise ValidationError("Doctors and nurses must belong to a clinical department.")
 
-    if role == "Doctor":
-        if rank in (None, ""):
-            raise ValidationError(f"Doctors need a rank from {MIN_RANK} to {MAX_RANK}.")
-        try:
-            rank = int(rank)
-        except (TypeError, ValueError):
-            raise ValidationError("Rank must be a whole number.") from None
-        if not MIN_RANK <= rank <= MAX_RANK:
-            raise ValidationError(f"Rank must be between {MIN_RANK} and {MAX_RANK}.")
-    else:
-        rank = None  # Only doctors have a rank.
-
     if creating and not password:
         raise ValidationError("An initial password is required.")
     if password and len(password) < MIN_PASSWORD_LENGTH:
@@ -96,7 +83,6 @@ def clean_user_fields(data, creating):
         "username": username,
         "role": role,
         "department": department,
-        "rank": rank,
         "password": password,
     }
 
@@ -139,10 +125,10 @@ def create_user():
     db = get_db()
     try:
         cursor = db.execute(
-            """INSERT INTO users (username, password_hash, full_name, role, rank, department)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO users (username, password_hash, full_name, role, department)
+               VALUES (?, ?, ?, ?, ?)""",
             (fields["username"], generate_password_hash(fields["password"]),
-             fields["full_name"], fields["role"], fields["rank"], fields["department"]),
+             fields["full_name"], fields["role"], fields["department"]),
         )
         db.commit()
     except sqlite3.IntegrityError:
@@ -183,10 +169,9 @@ def update_user(user_id):
     db = get_db()
     try:
         db.execute(
-            """UPDATE users SET username = ?, full_name = ?, role = ?, rank = ?, department = ?
+            """UPDATE users SET username = ?, full_name = ?, role = ?, department = ?
                WHERE id = ?""",
-            (fields["username"], fields["full_name"], fields["role"], fields["rank"],
-             fields["department"], user_id),
+            (fields["username"], fields["full_name"], fields["role"], fields["department"], user_id),
         )
         if fields["password"]:
             db.execute(
@@ -230,7 +215,7 @@ def set_user_status(user_id):
 
 # ---------- Self sign-up (public) ------------------------------------------------
 # Anyone can request a Doctor or Nurse account from the login page. The account is
-# created INACTIVE: it cannot log in until an Admin checks the details (role, rank,
+# created INACTIVE: it cannot log in until an Admin checks the details (role,
 # department) and activates it in User Management. Admin accounts cannot be requested.
 
 SIGNUP_ROLES = ("Doctor", "Nurse")
@@ -258,11 +243,15 @@ def signup():
     db = get_db()
     try:
         db.execute(
-            """INSERT INTO users (username, password_hash, full_name, role, rank, department, is_active)
-               VALUES (?, ?, ?, ?, ?, ?, 0)""",
+            """INSERT INTO users (username, password_hash, full_name, role, department, is_active)
+               VALUES (?, ?, ?, ?, ?, 0)""",
             (fields["username"], generate_password_hash(fields["password"]),
-             fields["full_name"], fields["role"], fields["rank"], fields["department"]),
+             fields["full_name"], fields["role"], fields["department"]),
         )
+        notify(db, staff_ids(db, "Admin"), "signup",
+               f"New account to activate: {fields['full_name']}",
+               f"{fields['role']}, {fields['department']} (username {fields['username']}). "
+               "Check the details and activate it in User Management.", "admin.html")
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()

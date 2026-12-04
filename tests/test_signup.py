@@ -40,7 +40,6 @@ class SignupTestCase(CareConnectTestCase):
         self.assertEqual(self.signup().status_code, 201)
         row = self.stored("nurse.rumana")
         self.assertEqual(row["is_active"], 0)
-        self.assertIsNone(row["rank"])
         self.assertEqual(self.login("nurse.rumana", "secret1").status_code, 403)
 
     def test_admin_activation_allows_login(self):
@@ -54,10 +53,11 @@ class SignupTestCase(CareConnectTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["redirect"], "/vitals.html")
 
-    def test_doctor_needs_rank(self):
-        self.assertEqual(self.signup(role="Doctor", username="dr.new").status_code, 400)
-        self.assertEqual(self.signup(role="Doctor", username="dr.new", rank=3).status_code, 201)
-        self.assertEqual(self.stored("dr.new")["rank"], 3)
+    def test_doctor_signup(self):
+        self.assertEqual(self.signup(role="Doctor", username="dr.new").status_code, 201)
+        row = self.stored("dr.new")
+        self.assertEqual((row["role"], row["is_active"]), ("Doctor", 0))
+        self.assertNotIn("rank", row.keys())
 
     def test_cannot_request_admin_account(self):
         response = self.signup(role="Admin", department="Administration")

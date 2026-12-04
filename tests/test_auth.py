@@ -62,7 +62,7 @@ class AuthTestCase(CareConnectTestCase):
         self.login("dr.farhana")
         data = self.get("/api/me").get_json()
         self.assertEqual(data["user"]["full_name"], "Dr. Farhana Islam")
-        self.assertEqual(data["user"]["rank"], 2)
+        self.assertNotIn("rank", data["user"])
         self.assertIn("soap.html", data["pages"])
         self.assertNotIn("admin.html", data["pages"])
 
@@ -140,7 +140,7 @@ class AuthTestCase(CareConnectTestCase):
     def test_doctor_pages(self):
         self.login("dr.anwar")
         for page, status in (("doctor.html", 200), ("soap.html", 200), ("review.html", 200),
-                             ("vitals.html", 200), ("admin.html", 302), ("admission.html", 302)):
+                             ("vitals.html", 302), ("admin.html", 302), ("admission.html", 302)):
             with self.subTest(page=page):
                 self.assertEqual(self.get("/" + page).status_code, status)
 

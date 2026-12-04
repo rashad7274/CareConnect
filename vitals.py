@@ -5,8 +5,8 @@
 
 The server validates every value and calculates the EWS itself; any score sent
 by the browser is ignored. Vitals are clinical records and are never edited or
-deleted. Any logged-in user may read; Nurses and Doctors may record, but only
-for admitted patients in their own department.
+deleted. Any logged-in user may read; only Nurses may record, and only for
+admitted patients in their own department. Doctors see vitals on the dashboard.
 """
 
 import math
@@ -16,12 +16,13 @@ from flask import Blueprint, g, jsonify, request
 
 from auth import login_required, role_required
 from db import get_db
-from ews import calculate_ews, risk_level
+from ews import HIGH_RISK, calculate_ews, risk_level
+from notifications import notify, staff_ids
 from patients import fetch_patient
 
 bp = Blueprint("vitals", __name__)
 
-RECORDER_ROLES = ("Nurse", "Doctor")
+RECORDER_ROLES = ("Nurse",)
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 200
 
@@ -133,6 +134,11 @@ def record_vitals(patient_id):
             (patient_id, v["temperature"], v["pulse"], v["systolic"], v["diastolic"],
              v["spo2"], v["resp_rate"], score, g.user["id"]),
         )
+        if score >= HIGH_RISK:
+            notify(db, staff_ids(db, "Doctor", patient["department"]), "alert",
+                   f"Critical alert: {patient['full_name']} ({patient['bed_id']})",
+                   f"EWS {score} recorded by {g.user['full_name']}. Please review and acknowledge.",
+                   "doctor.html")
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()

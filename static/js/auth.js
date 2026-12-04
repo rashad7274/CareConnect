@@ -6,6 +6,8 @@
  *    (the list comes from /api/me; the server enforces the same rules). For doctors the bar
  *    shows badges: open critical alerts (Dashboard) and notes waiting for them (Note Review).
  *  - Warns before the 15-minute inactivity logout, with a countdown and "Stay signed in".
+ *  - Notification bell in the header (/api/notifications): unread count, a list that opens on
+ *    click, and pop-up toasts for new ones. Checked every 30 s as a background request.
  *  - CareConnect.ready  -> Promise that resolves to the current user.
  *  - CareConnect.api()  -> fetch wrapper for the JSON API; sends the user back to login if the
  *                          session has ended. Pass {background: true} for automatic refreshes:
@@ -71,8 +73,7 @@
   }
 
   function describe(user) {
-    const rank = user.rank ? " (Rank " + user.rank + ")" : "";
-    return user.full_name + " | " + user.role + rank + " | " + user.department;
+    return user.full_name + " | " + user.role + " | " + user.department;
   }
 
   function addStyles() {
@@ -90,6 +91,9 @@
   }
 
   function showUser(user) {
+    // e.g. "role-nurse": lets the stylesheet give each role its own look (nurse background).
+    document.body.classList.add("role-" + user.role.toLowerCase());
+
     const target = document.getElementById("currentUser");
     if (!target) return;
 
@@ -107,7 +111,7 @@
     full.textContent = user.full_name;
     const role = document.createElement("span");
     role.className = "cc-user-role";
-    role.textContent = user.role + (user.rank ? " · Rank " + user.rank : "") + " · " + user.department;
+    role.textContent = user.role + " · " + user.department;
     text.append(full, role);
     name.append(avatar, text);
 
@@ -120,7 +124,158 @@
       finally { goToLogin(false); }
     });
 
-    target.replaceChildren(name, logout);
+    target.replaceChildren(buildBell(), name, logout);
+  }
+
+  // --- notifications (bell, list and pop-up toasts) ---------------------------------
+
+  const NOTIFY_POLL_MS = 30 * 1000;
+  const TOAST_MS = 8000;
+  const notices = { list: [], unread: 0, lastId: null, wrap: null, count: null, panel: null, toasts: null };
+
+  const BELL_SVG =
+    '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>' +
+    '<path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function buildBell() {
+    const wrap = el("div", "cc-notify");
+    const button = el("button", "cc-bell");
+    button.type = "button";
+    button.innerHTML = BELL_SVG;
+    button.setAttribute("aria-label", "Notifications");
+    button.setAttribute("aria-haspopup", "true");
+    button.setAttribute("aria-expanded", "false");
+    const count = el("span", "cc-bell-count");
+    count.hidden = true;
+    button.appendChild(count);
+
+    const panel = el("div", "cc-notify-panel");
+    panel.hidden = true;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Notifications");
+
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      togglePanel(panel.hidden);
+    });
+    panel.addEventListener("click", event => event.stopPropagation());
+    document.addEventListener("click", () => togglePanel(false));
+    document.addEventListener("keydown", event => { if (event.key === "Escape") togglePanel(false); });
+
+    wrap.append(button, panel);
+    notices.wrap = wrap;
+    notices.count = count;
+    notices.panel = panel;
+    return wrap;
+  }
+
+  function togglePanel(open) {
+    if (!notices.panel) return;
+    notices.panel.hidden = !open;
+    notices.wrap.querySelector(".cc-bell").setAttribute("aria-expanded", String(open));
+    if (open) renderPanel();
+  }
+
+  function renderCount() {
+    if (!notices.count) return;
+    notices.count.hidden = notices.unread === 0;
+    notices.count.textContent = notices.unread > 99 ? "99+" : String(notices.unread);
+    notices.wrap.querySelector(".cc-bell").setAttribute("aria-label",
+      notices.unread ? `Notifications, ${notices.unread} unread` : "Notifications");
+  }
+
+  function noticeItem(n, onClick) {
+    const item = el("button", `cc-notice kind-${n.kind}` + (n.read ? "" : " unread"));
+    item.type = "button";
+    const text = el("span", "cc-notice-text");
+    text.append(el("strong", "cc-notice-title", n.title));
+    if (n.body) text.append(el("span", "cc-notice-body", n.body));
+    text.append(el("span", "cc-notice-time", ago(n.created_at)));
+    item.append(el("span", "cc-notice-dot"), text);
+    item.addEventListener("click", onClick);
+    return item;
+  }
+
+  function renderPanel() {
+    const panel = notices.panel;
+    if (!panel || panel.hidden) return;
+    const head = el("div", "cc-notify-head");
+    head.append(el("strong", "", "Notifications"));
+    const markAll = el("button", "cc-mark-all", "Mark all as read");
+    markAll.type = "button";
+    markAll.disabled = notices.unread === 0;
+    markAll.addEventListener("click", markAllRead);
+    head.append(markAll);
+
+    const list = el("div", "cc-notify-list");
+    if (!notices.list.length) {
+      list.append(el("p", "cc-notify-empty", "No notifications yet."));
+    }
+    notices.list.forEach(n => list.append(noticeItem(n, () => openNotice(n))));
+    panel.replaceChildren(head, list);
+  }
+
+  async function openNotice(n) {
+    if (!n.read) {
+      try {
+        await api(`/api/notifications/${n.id}/read`, { method: "POST" });
+        n.read = true;
+        notices.unread = Math.max(0, notices.unread - 1);
+        renderCount();
+      } catch (_) { /* still open the page */ }
+    }
+    if (n.link) window.location.href = n.link;
+    else renderPanel();
+  }
+
+  async function markAllRead() {
+    try {
+      await api("/api/notifications/read-all", { method: "POST" });
+      notices.list.forEach(n => { n.read = true; });
+      notices.unread = 0;
+      renderCount();
+      renderPanel();
+    } catch (_) { /* try again next time */ }
+  }
+
+  function showToast(n) {
+    if (!notices.toasts) {
+      notices.toasts = el("div", "cc-toasts");
+      notices.toasts.setAttribute("aria-live", "polite");
+      document.body.appendChild(notices.toasts);
+    }
+    const toast = el("div", `cc-toast kind-${n.kind}`);
+    const open = noticeItem(n, () => { toast.remove(); openNotice(n); });
+    const close = el("button", "cc-toast-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Dismiss");
+    close.addEventListener("click", () => toast.remove());
+    toast.append(open, close);
+    notices.toasts.appendChild(toast);
+    setTimeout(() => toast.remove(), TOAST_MS);
+  }
+
+  async function loadNotifications() {
+    try {
+      const data = await api("/api/notifications?limit=20", { background: true });
+      const first = notices.lastId === null;
+      const fresh = first ? [] : data.notifications.filter(n => !n.read && n.id > notices.lastId);
+      notices.list = data.notifications;
+      notices.unread = data.unread;
+      notices.lastId = data.notifications.reduce((max, n) => Math.max(max, n.id), notices.lastId || 0);
+      renderCount();
+      renderPanel();
+      // Pop up what arrived since the last check (oldest first, at most three).
+      fresh.reverse().slice(-3).forEach(showToast);
+    } catch (_) { /* notifications are a convenience; ignore failures */ }
   }
 
   function showNav(pages) {
@@ -222,6 +377,8 @@
     checkSession();
     setInterval(() => { checkSession(); updateBadges(); }, SESSION_CHECK_MS);
     setInterval(tick, 1000);
+    loadNotifications();
+    setInterval(loadNotifications, NOTIFY_POLL_MS);
   }
 
   // --- small display helpers ---------------------------------------------------------
@@ -280,5 +437,6 @@
     return select.value;
   }
 
-  window.CareConnect = { api, ready, temp, ago, isStale, departments, fillDepartments, refreshBadges: updateBadges };
+  window.CareConnect = { api, ready, temp, ago, isStale, departments, fillDepartments, refreshBadges: updateBadges,
+                         refreshNotifications: loadNotifications };
 })();

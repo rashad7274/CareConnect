@@ -22,6 +22,7 @@ from auth import login_required, role_required
 from db import get_db
 from departments import is_clinical
 from ews import HIGH_RISK
+from notifications import notify_ward
 
 bp = Blueprint("patients", __name__)
 
@@ -147,10 +148,10 @@ def list_beds():
 def list_doctors():
     department = department_arg()
     rows = get_db().execute(
-        """SELECT id, full_name, rank, department FROM users
+        """SELECT id, full_name, department FROM users
            WHERE role = 'Doctor' AND is_active = 1
              AND (:department IS NULL OR department = :department)
-           ORDER BY rank DESC, full_name""",
+           ORDER BY full_name""",
         {"department": department},
     ).fetchall()
     return jsonify(doctors=[dict(row) for row in rows])
@@ -219,6 +220,11 @@ def admit_patient():
             (details["full_name"], details["age"], details["gender"], details["diagnosis"],
              department, bed_id, details["attending_doctor_id"], g.user["id"]),
         )
+        notify_ward(db, {"id": cursor.lastrowid, "department": department,
+                         "attending_doctor_id": details["attending_doctor_id"]},
+                    "admission", f"New admission: {details['full_name']} ({bed_id})",
+                    f"{details['full_name']}, {details['age']}, {details['diagnosis']}. "
+                    f"Admitted to {department} by {g.user['full_name']}.")
         db.commit()
     except sqlite3.IntegrityError:
         # Another user filled the bed at the same moment (unique index on admitted beds).
@@ -283,6 +289,9 @@ def transfer_patient(patient_id):
                VALUES (?, ?, ?, ?)""",
             (patient_id, patient["bed_id"], to_bed, g.user["id"]),
         )
+        notify_ward(db, patient, "transfer",
+                    f"Bed transfer: {patient['full_name']} ({patient['bed_id']} to {to_bed})",
+                    f"Moved by {g.user['full_name']}.")
         db.commit()
     except sqlite3.IntegrityError:
         db.rollback()
@@ -309,6 +318,8 @@ def discharge_patient(patient_id):
            WHERE id = ?""",
         (g.user["id"], patient_id),
     )
+    notify_ward(db, patient, "discharge", f"Discharged: {patient['full_name']} ({patient['bed_id']})",
+                f"Discharged by {g.user['full_name']}. Bed {patient['bed_id']} is now free.")
     db.commit()
     return jsonify(patient=dict(fetch_patient(patient_id)))
 

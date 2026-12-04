@@ -60,12 +60,17 @@ class VitalsTestCase(CareConnectTestCase):
         self.as_user("admin.tahmina")
         self.assertEqual(self.record().status_code, 403)
 
-    def test_doctor_of_same_department_can_record(self):
-        self.as_user("dr.anwar")
-        self.assertEqual(self.record().status_code, 201)
+    def test_doctor_cannot_record(self):
+        self.as_user("dr.anwar")  # Medicine doctor: can read vitals, only nurses record them
+        self.assertEqual(self.record().status_code, 403)
+        self.assertEqual(self.client.get(f"/api/patients/{self.beds['B03']}/vitals").status_code, 200)
 
     def test_cannot_record_for_other_department(self):
-        self.as_user("dr.imran")  # Surgery doctor, patient is in Medicine
+        conn = self.db()  # the only Surgery nurse in the base data is inactive
+        conn.execute("UPDATE users SET is_active = 1 WHERE username = 'nurse.mizanur'")
+        conn.commit()
+        conn.close()
+        self.as_user("nurse.mizanur")  # Surgery nurse, patient is in Medicine
         response = self.record()
         self.assertEqual(response.status_code, 403)
         self.assertIn("Surgery", response.get_json()["error"])

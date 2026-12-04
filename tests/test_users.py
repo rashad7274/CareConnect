@@ -12,7 +12,6 @@ NEW_DOCTOR = {
     "username": "dr.karim",
     "password": "secret1",
     "role": "Doctor",
-    "rank": 4,
     "department": "Surgery",
 }
 
@@ -35,7 +34,7 @@ class UserManagementTestCase(CareConnectTestCase):
     def update(self, user_id, **fields):
         current = next(u for u in self.client.get("/api/users").get_json()["users"]
                        if u["id"] == user_id)
-        body = {key: current[key] for key in ("full_name", "username", "role", "rank", "department")}
+        body = {key: current[key] for key in ("full_name", "username", "role", "department")}
         body.update(fields)
         return self.client.put(f"/api/users/{user_id}", json=body)
 
@@ -63,7 +62,6 @@ class UserManagementTestCase(CareConnectTestCase):
         self.assertNotIn("password_hash", users[0])
         mizanur = next(u for u in users if u["username"] == "nurse.mizanur")
         self.assertFalse(mizanur["is_active"])
-        self.assertIsNone(mizanur["rank"])
 
     # --- create --------------------------------------------------------------
 
@@ -71,7 +69,7 @@ class UserManagementTestCase(CareConnectTestCase):
         response = self.create()
         self.assertEqual(response.status_code, 201)
         user = response.get_json()["user"]
-        self.assertEqual(user["rank"], 4)
+        self.assertNotIn("rank", user)
         self.assertTrue(user["is_active"])
 
         self.client.post("/api/logout")
@@ -105,12 +103,8 @@ class UserManagementTestCase(CareConnectTestCase):
             "no password": {"password": ""},
             "short password": {"password": "12345"},
             "bad role": {"role": "Surgeon"},
-            "doctor without rank": {"rank": None},
-            "rank too high": {"rank": 12},
-            "rank zero": {"rank": 0},
-            "rank not a number": {"rank": "senior"},
             "doctor in Administration": {"department": "Administration"},
-            "admin in Medicine": {"role": "Admin", "rank": None, "department": "Medicine"},
+            "admin in Medicine": {"role": "Admin", "department": "Medicine"},
             "unknown department": {"department": "Dermatology"},
         }
         for name, changes in cases.items():
@@ -120,19 +114,18 @@ class UserManagementTestCase(CareConnectTestCase):
                 self.assertIn("error", response.get_json())
         self.assertEqual(len(self.client.get("/api/users").get_json()["users"]), 6)
 
-    def test_rank_is_cleared_for_non_doctors(self):
-        response = self.create(role="Nurse", rank=5)
+    def test_rank_sent_by_browser_is_ignored(self):
+        response = self.create(rank=5)  # doctors no longer have a rank
         self.assertEqual(response.status_code, 201)
-        self.assertIsNone(response.get_json()["user"]["rank"])
+        self.assertNotIn("rank", response.get_json()["user"])
 
     # --- update --------------------------------------------------------------
 
     def test_update_user(self):
         farhana = self.user_id("dr.farhana")
-        response = self.update(farhana, rank=3, full_name="Dr. Farhana Islam Chowdhury")
+        response = self.update(farhana, full_name="Dr. Farhana Islam Chowdhury")
         self.assertEqual(response.status_code, 200)
         user = response.get_json()["user"]
-        self.assertEqual(user["rank"], 3)
         self.assertEqual(user["full_name"], "Dr. Farhana Islam Chowdhury")
 
     def test_blank_password_keeps_old_password(self):
@@ -154,7 +147,7 @@ class UserManagementTestCase(CareConnectTestCase):
 
     def test_update_validates_input(self):
         farhana = self.user_id("dr.farhana")
-        self.assertEqual(self.update(farhana, rank=15).status_code, 400)
+        self.assertEqual(self.update(farhana, full_name="  ").status_code, 400)
 
     def test_update_missing_user(self):
         response = self.client.put("/api/users/999", json=NEW_DOCTOR)
@@ -166,15 +159,15 @@ class UserManagementTestCase(CareConnectTestCase):
 
     def test_doctor_with_patients_cannot_change_role(self):
         anwar = self.user_id("dr.anwar")   # attending doctor of the seeded patients
-        response = self.update(anwar, role="Nurse", rank=None)
+        response = self.update(anwar, role="Nurse")
         self.assertEqual(response.status_code, 409)
         self.assertIn("attending", response.get_json()["error"])
 
     def test_doctor_without_patients_can_change_role(self):
         imran = self.user_id("dr.imran")
-        response = self.update(imran, role="Nurse", rank=None)
+        response = self.update(imran, role="Nurse")
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.get_json()["user"]["rank"])
+        self.assertEqual(response.get_json()["user"]["role"], "Nurse")
 
     # --- deactivate / activate (soft delete) ---------------------------------
 
@@ -216,6 +209,39 @@ class UserManagementTestCase(CareConnectTestCase):
     def test_status_missing_user(self):
         response = self.client.patch("/api/users/999/status", json={"is_active": False})
         self.assertEqual(response.status_code, 404)
+
+
+class RankMigrationTestCase(CareConnectTestCase):
+    def test_upgrade_removes_rank_and_keeps_users(self):
+        import sqlite3
+        from db import upgrade_schema
+        conn = sqlite3.connect(self.db_path)
+        before = conn.execute("SELECT id, username FROM users ORDER BY id").fetchall()
+        conn.executescript("""
+            PRAGMA foreign_keys = OFF;
+            CREATE TABLE users_old (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role TEXT NOT NULL,
+                rank INTEGER, department TEXT NOT NULL REFERENCES departments(name),
+                is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+                CHECK ((role = 'Doctor' AND rank IS NOT NULL) OR (role <> 'Doctor' AND rank IS NULL)));
+            INSERT INTO users_old SELECT id, username, password_hash, full_name, role,
+                CASE role WHEN 'Doctor' THEN 5 END, department, is_active, created_at FROM users;
+            DROP TABLE users;
+            ALTER TABLE users_old RENAME TO users;
+        """)
+        conn.close()
+        upgrade_schema(self.db_path)
+        upgrade_schema(self.db_path)  # safe to run twice
+        conn = sqlite3.connect(self.db_path)
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(users)")]
+        after = conn.execute("SELECT id, username FROM users ORDER BY id").fetchall()
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        conn.close()
+        self.assertNotIn("rank", columns)
+        self.assertEqual(after, before)
+        self.assertEqual(problems, [])
+        self.assertEqual(self.login("dr.anwar").status_code, 200)
 
 
 if __name__ == "__main__":
