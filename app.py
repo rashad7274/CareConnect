@@ -28,8 +28,7 @@ def create_app(config=None):
     app = Flask(__name__, static_folder="static", static_url_path="")
     app.config.update(
         DB_SCHEMA=None,  # None = the default (public) schema
-        # Set CARECONNECT_SECRET_KEY in the environment for any shared deployment.
-        SECRET_KEY=os.environ.get("CARECONNECT_SECRET_KEY", "dev-only-change-me"),
+        SECRET_KEY=os.environ.get("CARECONNECT_SECRET_KEY"),  # from .env or the environment
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=15),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -37,6 +36,8 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if not app.config.get("SECRET_KEY"):
+        raise RuntimeError("CARECONNECT_SECRET_KEY is not set. Put it in .env (see .env.example).")
     if not app.config.get("DATABASE_URL"):
         app.config["DATABASE_URL"] = database_url()  # stops with a clear message if unset
 
