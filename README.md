@@ -21,8 +21,7 @@ The app reads one environment variable, `DATABASE_URL`. In Supabase click **Conn
 postgresql://postgres.PROJECT_REF:PASSWORD@REGION_HOST.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
-- **Windows:** Start menu > *Edit environment variables for your account* > **New** > name `DATABASE_URL`. Then close and reopen your terminal or editor.
-- **macOS / Linux:** `export DATABASE_URL='...'`
+Copy `.env.example` to `.env` in the project folder and put the string after `DATABASE_URL=`. Git ignores `.env`. A real environment variable with the same name takes priority over the file.
 
 The Supabase project URL and API keys are not needed. Never commit the connection string.
 

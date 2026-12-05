@@ -6,5 +6,8 @@ __pycache__/
 # Old local SQLite database (no longer used)
 instance/
 
+# Secrets (copy .env.example to .env)
+.env
+
 # Local-only notes
 docs/

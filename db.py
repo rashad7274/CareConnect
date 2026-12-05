@@ -1,6 +1,6 @@
 """PostgreSQL (Supabase) connection helpers for CareConnect.
 
-The connection string comes from the DATABASE_URL environment variable. Requests
+The connection string comes from the DATABASE_URL environment variable (or .env). Requests
 borrow a connection from a small pool, so the app does not reconnect to the cloud
 database every time.
 """
@@ -11,11 +11,15 @@ import threading
 from pathlib import Path
 
 import psycopg
+from dotenv import load_dotenv
 from flask import current_app, g
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
 BASE_DIR = Path(__file__).resolve().parent
+
+# Local settings from .env (not in Git). On Render the variables are set in the dashboard.
+load_dotenv(BASE_DIR / ".env", encoding="utf-8-sig")
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 
 # The current UTC time as ISO-8601 text. Same expression as the defaults in schema.sql.
