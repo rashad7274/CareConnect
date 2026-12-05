@@ -21,7 +21,7 @@ Who is notified of what:
 from flask import Blueprint, g, jsonify, request
 
 from auth import login_required
-from db import get_db
+from db import NOW_SQL, get_db
 
 bp = Blueprint("notifications", __name__)
 
@@ -38,7 +38,7 @@ def notify(db, user_ids, kind, title, body="", link=None):
         if user_id is None or user_id == actor:
             continue
         db.execute(
-            "INSERT INTO notifications (user_id, kind, title, body, link) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO notifications (user_id, kind, title, body, link) VALUES (%s, %s, %s, %s, %s)",
             (user_id, kind, title, body, link),
         )
 
@@ -47,7 +47,7 @@ def staff_ids(db, role, department=None):
     """Active users with this role (in this department, when given)."""
     rows = db.execute(
         """SELECT id FROM users
-           WHERE role = :role AND is_active = 1 AND (:department IS NULL OR department = :department)""",
+           WHERE role = %(role)s AND is_active = 1 AND (%(department)s::text IS NULL OR department = %(department)s)""",
         {"role": role, "department": department},
     ).fetchall()
     return [row["id"] for row in rows]
@@ -57,7 +57,7 @@ def reviewer_ids(db, department, author_id):
     """Active doctors who may review a note: same department, not the author."""
     rows = db.execute(
         """SELECT id FROM users
-           WHERE role = 'Doctor' AND is_active = 1 AND department = ? AND id != ?""",
+           WHERE role = 'Doctor' AND is_active = 1 AND department = %s AND id != %s""",
         (department, author_id),
     ).fetchall()
     return [row["id"] for row in rows]
@@ -90,11 +90,11 @@ def list_notifications():
     db = get_db()
     rows = db.execute(
         """SELECT id, kind, title, body, link, created_at, read_at FROM notifications
-           WHERE user_id = ? ORDER BY id DESC LIMIT ?""",
+           WHERE user_id = %s ORDER BY id DESC LIMIT %s""",
         (g.user["id"], limit),
     ).fetchall()
     unread = db.execute(
-        "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL", (g.user["id"],)
+        "SELECT COUNT(*) FROM notifications WHERE user_id = %s AND read_at IS NULL", (g.user["id"],)
     ).fetchone()[0]
     return jsonify(notifications=[to_json(row) for row in rows], unread=unread)
 
@@ -103,12 +103,12 @@ def list_notifications():
 @login_required
 def mark_read(notification_id):
     db = get_db()
-    row = db.execute("SELECT user_id FROM notifications WHERE id = ?", (notification_id,)).fetchone()
+    row = db.execute("SELECT user_id FROM notifications WHERE id = %s", (notification_id,)).fetchone()
     if row is None or row["user_id"] != g.user["id"]:
         return jsonify(error="Notification not found."), 404
     db.execute(
-        """UPDATE notifications SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-           WHERE id = ? AND read_at IS NULL""",
+        f"""UPDATE notifications SET read_at = {NOW_SQL}
+           WHERE id = %s AND read_at IS NULL""",
         (notification_id,),
     )
     db.commit()
@@ -120,8 +120,8 @@ def mark_read(notification_id):
 def mark_all_read():
     db = get_db()
     cursor = db.execute(
-        """UPDATE notifications SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-           WHERE user_id = ? AND read_at IS NULL""",
+        f"""UPDATE notifications SET read_at = {NOW_SQL}
+           WHERE user_id = %s AND read_at IS NULL""",
         (g.user["id"],),
     )
     db.commit()

@@ -11,8 +11,8 @@ refer to them. Deactivated users cannot log in.
 """
 
 import re
-import sqlite3
 
+import psycopg
 from flask import Blueprint, g, jsonify, request
 from werkzeug.security import generate_password_hash
 
@@ -42,7 +42,7 @@ def user_json(row):
 
 def fetch_user(user_id):
     return get_db().execute(
-        f"SELECT {USER_COLUMNS} FROM users WHERE id = ?", (user_id,)
+        f"SELECT {USER_COLUMNS} FROM users WHERE id = %s", (user_id,)
     ).fetchone()
 
 
@@ -90,14 +90,14 @@ def clean_user_fields(data, creating):
 def attending_count(doctor_id):
     """Admitted patients this doctor is attending."""
     return get_db().execute(
-        "SELECT COUNT(*) FROM patients WHERE attending_doctor_id = ? AND status = 'Admitted'",
+        "SELECT COUNT(*) FROM patients WHERE attending_doctor_id = %s AND status = 'Admitted'",
         (doctor_id,),
     ).fetchone()[0]
 
 
 def username_taken(username, except_id=None):
     row = get_db().execute(
-        "SELECT id FROM users WHERE username = ? AND id IS NOT ?", (username, except_id)
+        "SELECT id FROM users WHERE username = %s AND id IS DISTINCT FROM %s::int", (username, except_id)
     ).fetchone()
     return row is not None
 
@@ -126,16 +126,17 @@ def create_user():
     try:
         cursor = db.execute(
             """INSERT INTO users (username, password_hash, full_name, role, department)
-               VALUES (?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s) RETURNING id""",
             (fields["username"], generate_password_hash(fields["password"]),
              fields["full_name"], fields["role"], fields["department"]),
         )
+        user_id = cursor.fetchone()["id"]
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         db.rollback()
         return jsonify(error="That username is already taken."), 409
 
-    return jsonify(user=user_json(fetch_user(cursor.lastrowid))), 201
+    return jsonify(user=user_json(fetch_user(user_id))), 201
 
 
 @bp.put("/api/users/<int:user_id>")
@@ -169,17 +170,17 @@ def update_user(user_id):
     db = get_db()
     try:
         db.execute(
-            """UPDATE users SET username = ?, full_name = ?, role = ?, department = ?
-               WHERE id = ?""",
+            """UPDATE users SET username = %s, full_name = %s, role = %s, department = %s
+               WHERE id = %s""",
             (fields["username"], fields["full_name"], fields["role"], fields["department"], user_id),
         )
         if fields["password"]:
             db.execute(
-                "UPDATE users SET password_hash = ? WHERE id = ?",
+                "UPDATE users SET password_hash = %s WHERE id = %s",
                 (generate_password_hash(fields["password"]), user_id),
             )
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         db.rollback()
         return jsonify(error="That username is already taken."), 409
 
@@ -208,7 +209,7 @@ def set_user_status(user_id):
             ), 409
 
     db = get_db()
-    db.execute("UPDATE users SET is_active = ? WHERE id = ?", (int(data["is_active"]), user_id))
+    db.execute("UPDATE users SET is_active = %s WHERE id = %s", (int(data["is_active"]), user_id))
     db.commit()
     return jsonify(user=user_json(fetch_user(user_id)))
 
@@ -244,7 +245,7 @@ def signup():
     try:
         db.execute(
             """INSERT INTO users (username, password_hash, full_name, role, department, is_active)
-               VALUES (?, ?, ?, ?, ?, 0)""",
+               VALUES (%s, %s, %s, %s, %s, 0)""",
             (fields["username"], generate_password_hash(fields["password"]),
              fields["full_name"], fields["role"], fields["department"]),
         )
@@ -253,7 +254,7 @@ def signup():
                f"{fields['role']}, {fields['department']} (username {fields['username']}). "
                "Check the details and activate it in User Management.", "admin.html")
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         db.rollback()
         return jsonify(error="That username is already taken."), 409
 

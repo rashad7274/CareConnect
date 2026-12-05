@@ -22,7 +22,7 @@ Approved notes are locked for good; reviews are kept in note_reviews and never d
 from flask import Blueprint, g, jsonify, request
 
 from auth import role_required
-from db import get_db
+from db import NOW_SQL, get_db
 from notifications import notify, reviewer_ids
 
 bp = Blueprint("notes", __name__)
@@ -31,7 +31,6 @@ SECTIONS = ("subjective", "objective", "assessment", "plan")
 MAX_SECTION = 2000
 MAX_COMMENT = 2000
 EDITABLE = ("Draft", "Returned")
-NOW = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 
 NOTE_SELECT = """
     SELECT n.id, n.patient_id, p.full_name AS patient_name, p.bed_id, p.department, p.status AS patient_status,
@@ -60,7 +59,7 @@ def reviews_for(note_id):
         """SELECT r.id, r.decision, r.comment, r.reviewed_at, r.reviewer_id,
                   u.full_name AS reviewer_name
            FROM note_reviews r JOIN users u ON u.id = r.reviewer_id
-           WHERE r.note_id = ? ORDER BY r.reviewed_at DESC, r.id DESC""",
+           WHERE r.note_id = %s ORDER BY r.reviewed_at DESC, r.id DESC""",
         (note_id,),
     ).fetchall()
     return [dict(row) for row in rows]
@@ -79,13 +78,13 @@ def reviewers_available(note):
     """Active doctors who may review this note: same department, not the author."""
     return get_db().execute(
         """SELECT COUNT(*) FROM users
-           WHERE role = 'Doctor' AND is_active = 1 AND department = ? AND id != ?""",
+           WHERE role = 'Doctor' AND is_active = 1 AND department = %s AND id != %s""",
         (note["author_department"], note["author_id"]),
     ).fetchone()[0]
 
 
 def fetch_note(note_id):
-    return get_db().execute(NOTE_SELECT + " WHERE n.id = ?", (note_id,)).fetchone()
+    return get_db().execute(NOTE_SELECT + " WHERE n.id = %s", (note_id,)).fetchone()
 
 
 def note_or_error(note_id):
@@ -137,15 +136,15 @@ def list_notes():
     except ValueError:
         raise ValidationError("patient_id is required.") from None
 
-    patient = get_db().execute("SELECT department FROM patients WHERE id = ?", (patient_id,)).fetchone()
+    patient = get_db().execute("SELECT department FROM patients WHERE id = %s", (patient_id,)).fetchone()
     if patient is None:
         return jsonify(error="Patient not found."), 404
 
     mine = request.args.get("mine") == "1"
     rows = get_db().execute(
         NOTE_SELECT
-        + """ WHERE n.patient_id = :patient
-                AND (n.author_id = :me OR (:mine = 0 AND n.status != 'Draft'))
+        + """ WHERE n.patient_id = %(patient)s
+                AND (n.author_id = %(me)s OR (%(mine)s = 0 AND n.status != 'Draft'))
               ORDER BY n.updated_at DESC, n.id DESC""",
         {"patient": patient_id, "me": g.user["id"], "mine": int(mine)},
     ).fetchall()
@@ -175,7 +174,7 @@ def create_note():
         raise ValidationError("Please choose a patient.") from None
 
     patient = get_db().execute(
-        "SELECT department, status FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        "SELECT department, status FROM patients WHERE id = %s", (patient_id,)).fetchone()
     if patient is None:
         return jsonify(error="Patient not found."), 404
     if patient["department"] != g.user["department"]:
@@ -187,11 +186,12 @@ def create_note():
     db = get_db()
     cursor = db.execute(
         """INSERT INTO soap_notes (patient_id, author_id, subjective, objective, assessment, plan)
-           VALUES (?, ?, ?, ?, ?, ?)""",
+           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
         (patient_id, g.user["id"], s["subjective"], s["objective"], s["assessment"], s["plan"]),
     )
+    note_id = cursor.fetchone()["id"]
     db.commit()
-    return jsonify(note=to_json(fetch_note(cursor.lastrowid))), 201
+    return jsonify(note=to_json(fetch_note(note_id))), 201
 
 
 @bp.put("/api/notes/<int:note_id>")
@@ -203,9 +203,9 @@ def update_note(note_id):
     s = clean_sections(request.get_json(silent=True) or {})
     db = get_db()
     db.execute(
-        f"""UPDATE soap_notes SET subjective = ?, objective = ?, assessment = ?, plan = ?,
-                                  status = 'Draft', updated_at = {NOW}
-            WHERE id = ?""",
+        f"""UPDATE soap_notes SET subjective = %s, objective = %s, assessment = %s, plan = %s,
+                                  status = 'Draft', updated_at = {NOW_SQL}
+            WHERE id = %s""",
         (s["subjective"], s["objective"], s["assessment"], s["plan"], note_id),
     )
     db.commit()
@@ -228,9 +228,9 @@ def submit_note(note_id):
 
     db = get_db()
     db.execute(
-        f"""UPDATE soap_notes SET subjective = ?, objective = ?, assessment = ?, plan = ?,
-                                  status = 'Submitted', updated_at = {NOW}, submitted_at = {NOW}
-            WHERE id = ?""",
+        f"""UPDATE soap_notes SET subjective = %s, objective = %s, assessment = %s, plan = %s,
+                                  status = 'Submitted', updated_at = {NOW_SQL}, submitted_at = {NOW_SQL}
+            WHERE id = %s""",
         (s["subjective"], s["objective"], s["assessment"], s["plan"], note_id),
     )
     notify(db, reviewer_ids(db, note["author_department"], note["author_id"]),
@@ -255,7 +255,7 @@ def withdraw_note(note_id):
     db = get_db()
     # Conditional update: if a reviewer decided first, the withdrawal is refused.
     cursor = db.execute(
-        f"UPDATE soap_notes SET status = 'Draft', updated_at = {NOW} WHERE id = ? AND status = 'Submitted'",
+        f"UPDATE soap_notes SET status = 'Draft', updated_at = {NOW_SQL} WHERE id = %s AND status = 'Submitted'",
         (note_id,),
     )
     if cursor.rowcount != 1:
@@ -277,7 +277,7 @@ def delete_note(note_id):
         # Anything that was ever submitted is part of the clinical record.
         return jsonify(error="Only drafts that were never submitted can be deleted."), 409
     db = get_db()
-    db.execute("DELETE FROM soap_notes WHERE id = ?", (note_id,))
+    db.execute("DELETE FROM soap_notes WHERE id = %s", (note_id,))
     db.commit()
     return jsonify(deleted=note_id)
 
@@ -302,8 +302,8 @@ def review_queue():
     me = g.user
     rows = get_db().execute(
         NOTE_SELECT
-        + """ WHERE n.status = 'Submitted' AND n.author_id != :me
-                AND a.department = :department AND p.department = :department
+        + """ WHERE n.status = 'Submitted' AND n.author_id != %(me)s
+                AND a.department = %(department)s AND p.department = %(department)s
               ORDER BY n.submitted_at, n.id""",
         {"me": me["id"], "department": me["department"]},
     ).fetchall()
@@ -340,8 +340,8 @@ def review_note(note_id):
     db = get_db()
     # Only change the note if it is still the version the reviewer saw (guards two reviewers at once).
     cursor = db.execute(
-        f"""UPDATE soap_notes SET status = ?, updated_at = {NOW}
-            WHERE id = ? AND status = 'Submitted' AND updated_at = ?""",
+        f"""UPDATE soap_notes SET status = %s, updated_at = {NOW_SQL}
+            WHERE id = %s AND status = 'Submitted' AND updated_at = %s""",
         (decision, note_id, note["updated_at"]),
     )
     if cursor.rowcount != 1:
@@ -349,7 +349,7 @@ def review_note(note_id):
         return jsonify(error="This note was updated after you opened it. Review the latest version.",
                        stale=True), 409
     db.execute(
-        "INSERT INTO note_reviews (note_id, reviewer_id, decision, comment) VALUES (?, ?, ?, ?)",
+        "INSERT INTO note_reviews (note_id, reviewer_id, decision, comment) VALUES (%s, %s, %s, %s)",
         (note_id, g.user["id"], decision, comment),
     )
     body = f"{decision} by {g.user['full_name']}."

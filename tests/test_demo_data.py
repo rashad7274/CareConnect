@@ -4,31 +4,21 @@ Run from the project folder:  python -m unittest discover tests -v
 """
 
 import json
-import os
-import tempfile
 import unittest
 
 from base import CareConnectTestCase
-from app import create_app
-from db import connect
 from ews import HIGH_RISK, calculate_ews
-import seed
 
 
 class DemoDataTestCase(CareConnectTestCase):
+    demo_data = True
+
     def setUp(self):
-        handle, self.db_path = tempfile.mkstemp(suffix=".db")
-        os.close(handle)
-        conn = connect(self.db_path)
-        seed.seed(conn, demo=True)
-        conn.close()
-        self.app = create_app({"DATABASE": self.db_path, "TESTING": True, "SECRET_KEY": "test"})
-        self.client = self.app.test_client()
+        super().setUp()
         self.conn = self.db()
 
     def tearDown(self):
         self.conn.close()
-        super().tearDown()
 
     def rows(self, sql, *args):
         return self.conn.execute(sql, args).fetchall()
@@ -44,10 +34,10 @@ class DemoDataTestCase(CareConnectTestCase):
         self.assertEqual(len(departments), 7)
         for dept in departments:
             with self.subTest(dept):
-                doctors = self.rows("SELECT COUNT(*) FROM users WHERE role='Doctor' AND is_active=1 AND department=?", dept)
-                nurses = self.rows("SELECT COUNT(*) FROM users WHERE role='Nurse' AND is_active=1 AND department=?", dept)
-                patients = self.rows("SELECT COUNT(*) FROM patients WHERE status='Admitted' AND department=?", dept)
-                handovers = self.rows("SELECT COUNT(*) FROM handovers WHERE department=?", dept)
+                doctors = self.rows("SELECT COUNT(*) FROM users WHERE role='Doctor' AND is_active=1 AND department=%s", dept)
+                nurses = self.rows("SELECT COUNT(*) FROM users WHERE role='Nurse' AND is_active=1 AND department=%s", dept)
+                patients = self.rows("SELECT COUNT(*) FROM patients WHERE status='Admitted' AND department=%s", dept)
+                handovers = self.rows("SELECT COUNT(*) FROM handovers WHERE department=%s", dept)
                 self.assertGreaterEqual(doctors[0][0], 2)
                 self.assertGreaterEqual(nurses[0][0], 1)
                 self.assertGreaterEqual(patients[0][0], 3)
@@ -100,7 +90,7 @@ class DemoDataTestCase(CareConnectTestCase):
         for n in self.rows("SELECT * FROM soap_notes"):
             statuses.add(n["status"])
             latest = self.conn.execute(
-                "SELECT decision FROM note_reviews WHERE note_id=? ORDER BY reviewed_at DESC LIMIT 1", (n["id"],)
+                "SELECT decision FROM note_reviews WHERE note_id=%s ORDER BY reviewed_at DESC LIMIT 1", (n["id"],)
             ).fetchone()
             if n["status"] in ("Approved", "Returned"):
                 self.assertEqual(latest["decision"], n["status"])
@@ -114,7 +104,7 @@ class DemoDataTestCase(CareConnectTestCase):
         for n in self.rows("""SELECT n.id, n.author_id, a.department FROM soap_notes n JOIN users a ON a.id = n.author_id
                               WHERE n.status = 'Submitted'"""):
             reviewers = self.conn.execute(
-                "SELECT COUNT(*) FROM users WHERE role='Doctor' AND is_active=1 AND department=? AND id!=?",
+                "SELECT COUNT(*) FROM users WHERE role='Doctor' AND is_active=1 AND department=%s AND id!=%s",
                 (n["department"], n["author_id"]),
             ).fetchone()[0]
             self.assertGreater(reviewers, 0, n["id"])

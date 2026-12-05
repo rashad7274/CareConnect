@@ -1,7 +1,9 @@
-"""Create the CareConnect SQLite database and fill it with fictional demo data.
+"""Create the CareConnect tables in Supabase (PostgreSQL) and fill them with fictional demo data.
+
+Needs the DATABASE_URL environment variable (see README.md).
 
 Usage:
-    python seed.py                 # create the database with the full demo data set
+    python seed.py                 # create the tables with the full demo data set
     python seed.py --reset         # delete all data and start again
     python seed.py --reset --base  # only the small base data set (the one the tests use)
 
@@ -16,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from werkzeug.security import generate_password_hash
 
-from db import DATABASE_PATH, connect, create_schema
+from db import connect, create_schema
 from ews import calculate_ews
 
 DEMO_PASSWORD = "123456"
@@ -70,33 +72,33 @@ def seed(conn, demo=False):
     for username, full_name, role, department in USERS:
         cursor = conn.execute(
             """INSERT INTO users (username, password_hash, full_name, role, department, is_active)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
             (username, generate_password_hash(DEMO_PASSWORD), full_name, role,
              department, 0 if username in INACTIVE_USERS else 1),
         )
-        user_ids[username] = cursor.lastrowid
+        user_ids[username] = cursor.fetchone()["id"]
 
     for department, prefix in conn.execute(
             "SELECT name, bed_prefix FROM departments WHERE is_clinical = 1").fetchall():
         for number in range(1, BED_COUNTS.get(department, 10) + 1):
-            conn.execute("INSERT INTO beds (id, department) VALUES (?, ?)", (f"{prefix}{number:02d}", department))
+            conn.execute("INSERT INTO beds (id, department) VALUES (%s, %s)", (f"{prefix}{number:02d}", department))
 
     patient_ids = {}
     for name, age, gender, diagnosis, bed in PATIENTS:
         cursor = conn.execute(
             """INSERT INTO patients (full_name, age, gender, diagnosis, department, bed_id,
                                      attending_doctor_id, admitted_at, admitted_by)
-               VALUES (?, ?, ?, ?, 'Medicine', ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, 'Medicine', %s, %s, %s, %s) RETURNING id""",
             (name, age, gender, diagnosis, bed, user_ids["dr.anwar"],
              iso_hours_ago(48), user_ids["admin.tahmina"]),
         )
-        patient_ids[bed] = cursor.lastrowid
+        patient_ids[bed] = cursor.fetchone()["id"]
 
     for bed, hours, temp, pulse, sys_bp, dia_bp, spo2, resp, nurse in VITALS:
         conn.execute(
             """INSERT INTO vitals (patient_id, temperature, pulse, systolic, diastolic, spo2,
                                    resp_rate, ews, recorded_by, recorded_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (patient_ids[bed], temp, pulse, sys_bp, dia_bp, spo2, resp,
              calculate_ews(temp, pulse, sys_bp, spo2, resp), user_ids[nurse], iso_hours_ago(hours)),
         )
@@ -108,17 +110,19 @@ def seed(conn, demo=False):
     conn.commit()
 
 
+def tables_exist(conn):
+    return conn.execute("SELECT to_regclass(current_schema() || '.users') IS NOT NULL").fetchone()[0]
+
+
 def main():
     reset = "--reset" in sys.argv
-    if DATABASE_PATH.exists() and not reset:
-        print(f"Database already exists at {DATABASE_PATH}")
-        print("Run 'python seed.py --reset' to delete all data and recreate it.")
-        sys.exit(1)
-
     demo = "--base" not in sys.argv
-    DATABASE_PATH.parent.mkdir(exist_ok=True)
     conn = connect()
     try:
+        if tables_exist(conn) and not reset:
+            print("The CareConnect tables already exist in this database.")
+            print("Run 'python seed.py --reset' to delete all data and recreate it.")
+            sys.exit(1)
         seed(conn, demo=demo)
         users = conn.execute(
             "SELECT username, full_name, role, department, is_active FROM users ORDER BY role, department, username"
@@ -126,7 +130,7 @@ def main():
     finally:
         conn.close()
 
-    print(f"Database created at {DATABASE_PATH} ({'full demo' if demo else 'base'} data)")
+    print(f"Database created ({'full demo' if demo else 'base'} data)")
     print(f"Demo logins (password '{DEMO_PASSWORD}' for all):")
     for row in users:
         note = " (inactive)" if not row["is_active"] else ""

@@ -22,7 +22,7 @@ class SignupTestCase(CareConnectTestCase):
 
     def stored(self, username):
         conn = self.db()
-        row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        row = conn.execute("SELECT * FROM users WHERE username = %s", (username,)).fetchone()
         conn.close()
         return row
 

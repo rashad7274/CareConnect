@@ -3,7 +3,7 @@
 __pycache__/
 *.pyc
 
-# Local SQLite database (recreate with: python seed.py)
+# Old local SQLite database (no longer used)
 instance/
 
 # Local-only notes

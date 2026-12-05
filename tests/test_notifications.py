@@ -6,7 +6,6 @@ Run from the project folder:  python -m unittest discover tests -v
 import unittest
 
 from base import CareConnectTestCase
-from db import upgrade_schema
 
 HIGH = {"temperature": 38.6, "pulse": 112, "systolic": 98, "diastolic": 62, "spo2": 93, "resp_rate": 24}
 NORMAL = {"temperature": 37.0, "pulse": 75, "systolic": 120, "diastolic": 80, "spo2": 98, "resp_rate": 16}
@@ -31,7 +30,7 @@ class NotificationTestCase(CareConnectTestCase):
         """Notifications (newest first) of a user, read straight from the database."""
         conn = self.db()
         rows = conn.execute(
-            "SELECT kind, title, body, link, read_at FROM notifications WHERE user_id = ? ORDER BY id DESC",
+            "SELECT kind, title, body, link, read_at FROM notifications WHERE user_id = %s ORDER BY id DESC",
             (self.ids[username],)).fetchall()
         conn.close()
         return [dict(r) for r in rows]
@@ -159,18 +158,6 @@ class NotificationTestCase(CareConnectTestCase):
     def test_polling_does_not_extend_session(self):
         response = self.client.get("/api/notifications", headers={"X-CareConnect-Background": "1"})
         self.assertEqual(response.status_code, 200)
-
-    def test_upgrade_adds_table_to_old_database(self):
-        conn = self.db()
-        conn.execute("DROP TABLE notifications")
-        conn.commit()
-        conn.close()
-        upgrade_schema(self.db_path)
-        upgrade_schema(self.db_path)  # safe to run twice
-        conn = self.db()
-        self.assertIsNotNone(conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE name = 'notifications'").fetchone())
-        conn.close()
 
 
 if __name__ == "__main__":

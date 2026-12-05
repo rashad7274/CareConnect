@@ -4,28 +4,56 @@ A clinical workflow system for hospital wards. Doctors, nurses and administrator
 
 All people and patients in the demo data are fictional.
 
-**Stack:** Python 3 + Flask (backend API), SQLite (database), plain HTML / CSS / JavaScript (pages in `static/`).
+**Stack:** Python 3 + Flask (backend API), PostgreSQL on [Supabase](https://supabase.com) (database), plain HTML / CSS / JavaScript (pages in `static/`).
+
+## Set up the database (once)
+
+1. Create a project on Supabase.
+2. Open **SQL Editor**, paste the whole of [`supabase/setup.sql`](supabase/setup.sql) and click **Run**. This creates the tables and the demo data.
+
+> Running `setup.sql` again **deletes all data** and restores the demo. The demo times are counted from the moment you run it.
+
+## Set the connection string
+
+The app reads one environment variable, `DATABASE_URL`. In Supabase click **Connect** and copy the **Session pooler** string (port 5432). Put your database password in it (URL-encode characters such as `@ # / :`) and add `?sslmode=require`:
+
+```text
+postgresql://postgres.PROJECT_REF:PASSWORD@REGION_HOST.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+- **Windows:** Start menu > *Edit environment variables for your account* > **New** > name `DATABASE_URL`. Then close and reopen your terminal or editor.
+- **macOS / Linux:** `export DATABASE_URL='...'`
+
+The Supabase project URL and API keys are not needed. Never commit the connection string.
 
 ## Run the project
 
 ```bash
-# 1. Create a virtual environment and install Flask
+# 1. Create a virtual environment and install the packages
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
 
-# 2. Create the database with demo data (first time only)
-python seed.py
-
-# 3. Start the server
+# 2. Start the server
 python -m flask --app app run --debug --port 8000
 ```
 
 Open **http://127.0.0.1:8000** and log in with one of the accounts below.
 
-- `python seed.py --reset` deletes all data and recreates the demo data.
+- Instead of `setup.sql`, `python seed.py` also creates the tables and demo data. `python seed.py --reset` deletes all data and recreates it.
 - On some Windows computers port 5000 is blocked, which is why the command above uses port 8000.
+
+## Deploy on Render
+
+| Setting | Value |
+| --- | --- |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `gunicorn app:app --workers 1 --threads 4 --bind 0.0.0.0:$PORT` |
+| Environment | `DATABASE_URL` (the connection string), `CARECONNECT_SECRET_KEY` (a long random string), `PYTHON_VERSION` = `3.12.8` |
+| Health Check Path | `/api/health` |
+
+Choose a Render region close to your Supabase region, because every page makes several database queries.
 
 ## Login accounts
 
@@ -125,4 +153,4 @@ cd tests
 python -m unittest discover .
 ```
 
-Each test uses its own temporary database, so your real data in `instance/careconnect.db` is never touched.
+The tests need `DATABASE_URL`. They work only inside temporary schemas named `careconnect_test_*`, which are deleted at the end, so the app's data in the `public` schema is not changed. Over the internet the run takes a while. If a run is interrupted, a leftover `careconnect_test_*` schema can be deleted in the Supabase SQL Editor.

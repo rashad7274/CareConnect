@@ -26,7 +26,7 @@ def is_clinical(name, db=None):
     if not isinstance(name, str):
         return False
     db = db or get_db()
-    row = db.execute("SELECT is_clinical FROM departments WHERE name = ?", (name,)).fetchone()
+    row = db.execute("SELECT is_clinical FROM departments WHERE name = %s", (name,)).fetchone()
     return bool(row and row["is_clinical"])
 
 
@@ -34,7 +34,7 @@ def is_department(name, db=None):
     if not isinstance(name, str):
         return False
     db = db or get_db()
-    return db.execute("SELECT 1 FROM departments WHERE name = ?", (name,)).fetchone() is not None
+    return db.execute("SELECT 1 FROM departments WHERE name = %s", (name,)).fetchone() is not None
 
 
 @bp.get("/api/departments")

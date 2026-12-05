@@ -113,7 +113,7 @@ class DashboardTestCase(CareConnectTestCase):
         self.assertEqual(self.client.get("/api/dashboard").get_json()["counts"]["alerts"], 0)
 
         conn = self.db()
-        row = conn.execute("SELECT doctor_id FROM alert_acks WHERE vital_id = ?", (vital_id,)).fetchone()
+        row = conn.execute("SELECT doctor_id FROM alert_acks WHERE vital_id = %s", (vital_id,)).fetchone()
         conn.close()
         self.assertEqual(row["doctor_id"], self.ids["dr.anwar"])
 

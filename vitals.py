@@ -10,8 +10,8 @@ admitted patients in their own department. Doctors see vitals on the dashboard.
 """
 
 import math
-import sqlite3
 
+import psycopg
 from flask import Blueprint, g, jsonify, request
 
 from auth import login_required, role_required
@@ -103,7 +103,7 @@ def list_vitals(patient_id):
     limit = max(1, min(limit, MAX_LIMIT))
 
     rows = get_db().execute(
-        VITAL_SELECT + " WHERE v.patient_id = ? ORDER BY v.recorded_at DESC, v.id DESC LIMIT ?",
+        VITAL_SELECT + " WHERE v.patient_id = %s ORDER BY v.recorded_at DESC, v.id DESC LIMIT %s",
         (patient_id, limit),
     ).fetchall()
     return jsonify(vitals=[to_json(row) for row in rows])
@@ -130,19 +130,20 @@ def record_vitals(patient_id):
         cursor = db.execute(
             """INSERT INTO vitals (patient_id, temperature, pulse, systolic, diastolic, spo2,
                                    resp_rate, ews, recorded_by)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (patient_id, v["temperature"], v["pulse"], v["systolic"], v["diastolic"],
              v["spo2"], v["resp_rate"], score, g.user["id"]),
         )
+        vital_id = cursor.fetchone()["id"]
         if score >= HIGH_RISK:
             notify(db, staff_ids(db, "Doctor", patient["department"]), "alert",
                    f"Critical alert: {patient['full_name']} ({patient['bed_id']})",
                    f"EWS {score} recorded by {g.user['full_name']}. Please review and acknowledge.",
                    "doctor.html")
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         db.rollback()
         return jsonify(error="These vital signs could not be saved. Please check the values."), 400
 
-    row = db.execute(VITAL_SELECT + " WHERE v.id = ?", (cursor.lastrowid,)).fetchone()
+    row = db.execute(VITAL_SELECT + " WHERE v.id = %s", (vital_id,)).fetchone()
     return jsonify(vital=to_json(row)), 201

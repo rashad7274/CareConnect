@@ -120,7 +120,7 @@ class PatientTestCase(CareConnectTestCase):
         patient_id = self.admit().get_json()["patient"]["id"]
         conn = self.db()
         admitted_by = conn.execute(
-            "SELECT admitted_by FROM patients WHERE id = ?", (patient_id,)).fetchone()[0]
+            "SELECT admitted_by FROM patients WHERE id = %s", (patient_id,)).fetchone()[0]
         conn.close()
         self.assertEqual(admitted_by, self.ids["admin.tahmina"])
 
@@ -206,7 +206,7 @@ class PatientTestCase(CareConnectTestCase):
 
         conn = self.db()
         history = conn.execute(
-            "SELECT from_bed_id, to_bed_id, transferred_by FROM transfers WHERE patient_id = ?",
+            "SELECT from_bed_id, to_bed_id, transferred_by FROM transfers WHERE patient_id = %s",
             (patient_id,)).fetchall()
         conn.close()
         self.assertEqual([tuple(row) for row in history], [("B03", "B02", self.ids["admin.tahmina"])])
@@ -215,7 +215,7 @@ class PatientTestCase(CareConnectTestCase):
         patient_id = self.patient_in("B11")   # seeded with vitals
         self.client.post(f"/api/patients/{patient_id}/transfer", json={"to_bed_id": "B02"})
         conn = self.db()
-        count = conn.execute("SELECT COUNT(*) FROM vitals WHERE patient_id = ?", (patient_id,)).fetchone()[0]
+        count = conn.execute("SELECT COUNT(*) FROM vitals WHERE patient_id = %s", (patient_id,)).fetchone()[0]
         conn.close()
         self.assertEqual(count, 2)
 

@@ -14,12 +14,11 @@ Patients are never hard-deleted: their vitals, notes and reviews must stay linke
 Any logged-in user may read; only Admin may change admissions (admit, edit, transfer, discharge).
 """
 
-import sqlite3
-
+import psycopg
 from flask import Blueprint, g, jsonify, request
 
 from auth import login_required, role_required
-from db import get_db
+from db import NOW_SQL, get_db
 from departments import is_clinical
 from ews import HIGH_RISK
 from notifications import notify_ward
@@ -44,7 +43,7 @@ class ValidationError(Exception):
 
 
 def fetch_patient(patient_id):
-    return get_db().execute(PATIENT_SELECT + " WHERE p.id = ?", (patient_id,)).fetchone()
+    return get_db().execute(PATIENT_SELECT + " WHERE p.id = %s", (patient_id,)).fetchone()
 
 
 def department_arg():
@@ -62,7 +61,7 @@ def check_doctor(doctor_id, department):
         raise ValidationError("Please choose an attending doctor.") from None
 
     doctor = get_db().execute(
-        "SELECT id FROM users WHERE id = ? AND role = 'Doctor' AND is_active = 1 AND department = ?",
+        "SELECT id FROM users WHERE id = %s AND role = 'Doctor' AND is_active = 1 AND department = %s",
         (doctor_id, department),
     ).fetchone()
     if doctor is None:
@@ -108,13 +107,16 @@ def clean_details(data, department):
 def free_bed(bed_id, department):
     """Return an error message if the bed cannot take a new patient, else None."""
     db = get_db()
-    bed = db.execute("SELECT department, is_active FROM beds WHERE id = ?", (bed_id,)).fetchone()
+    # The bed row stays locked until the caller commits, so two admissions or transfers to
+    # the same bed (or a bed removal) cannot run at the same moment.
+    bed = db.execute("SELECT department, is_active FROM beds WHERE id = %s FOR NO KEY UPDATE",
+                     (bed_id,)).fetchone()
     if bed is None or not bed["is_active"]:
         return "That bed does not exist."
     if bed["department"] != department:
         return f"Bed {bed_id} is not in the {department} ward."
     occupied = db.execute(
-        "SELECT 1 FROM patients WHERE bed_id = ? AND status = 'Admitted'", (bed_id,)
+        "SELECT 1 FROM patients WHERE bed_id = %s AND status = 'Admitted'", (bed_id,)
     ).fetchone()
     if occupied:
         return f"Bed {bed_id} is already occupied."
@@ -136,7 +138,7 @@ def list_beds():
         """SELECT b.id, b.department, p.id AS patient_id, p.full_name AS patient_name
            FROM beds b
            LEFT JOIN patients p ON p.bed_id = b.id AND p.status = 'Admitted'
-           WHERE b.is_active = 1 AND (:department IS NULL OR b.department = :department)
+           WHERE b.is_active = 1 AND (%(department)s::text IS NULL OR b.department = %(department)s)
            ORDER BY b.id""",
         {"department": department},
     ).fetchall()
@@ -150,7 +152,7 @@ def list_doctors():
     rows = get_db().execute(
         """SELECT id, full_name, department FROM users
            WHERE role = 'Doctor' AND is_active = 1
-             AND (:department IS NULL OR department = :department)
+             AND (%(department)s::text IS NULL OR department = %(department)s)
            ORDER BY full_name""",
         {"department": department},
     ).fetchall()
@@ -166,9 +168,9 @@ def list_patients():
         raise ValidationError("Status must be Admitted or Discharged.")
     rows = get_db().execute(
         PATIENT_SELECT
-        + """ WHERE p.status = :status
-                AND (:department IS NULL OR p.department = :department)
-              ORDER BY CASE WHEN :status = 'Discharged' THEN p.discharged_at END DESC, p.bed_id
+        + """ WHERE p.status = %(status)s
+                AND (%(department)s::text IS NULL OR p.department = %(department)s)
+              ORDER BY CASE WHEN %(status)s::text = 'Discharged' THEN p.discharged_at END DESC NULLS LAST, p.bed_id
               LIMIT 200""",
         {"status": status, "department": department},
     ).fetchall()
@@ -186,11 +188,11 @@ def get_patient(patient_id):
     db = get_db()
     result["open_alerts"] = db.execute(
         """SELECT COUNT(*) FROM vitals v LEFT JOIN alert_acks a ON a.vital_id = v.id
-           WHERE v.patient_id = ? AND v.ews >= ? AND a.id IS NULL""",
+           WHERE v.patient_id = %s AND v.ews >= %s AND a.id IS NULL""",
         (patient_id, HIGH_RISK),
     ).fetchone()[0]
     result["pending_notes"] = db.execute(
-        "SELECT COUNT(*) FROM soap_notes WHERE patient_id = ? AND status = 'Submitted'", (patient_id,)
+        "SELECT COUNT(*) FROM soap_notes WHERE patient_id = %s AND status = 'Submitted'", (patient_id,)
     ).fetchone()[0]
     return jsonify(patient=result)
 
@@ -216,22 +218,23 @@ def admit_patient():
         cursor = db.execute(
             """INSERT INTO patients (full_name, age, gender, diagnosis, department, bed_id,
                                      attending_doctor_id, admitted_by)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (details["full_name"], details["age"], details["gender"], details["diagnosis"],
              department, bed_id, details["attending_doctor_id"], g.user["id"]),
         )
-        notify_ward(db, {"id": cursor.lastrowid, "department": department,
+        patient_id = cursor.fetchone()["id"]
+        notify_ward(db, {"id": patient_id, "department": department,
                          "attending_doctor_id": details["attending_doctor_id"]},
                     "admission", f"New admission: {details['full_name']} ({bed_id})",
                     f"{details['full_name']}, {details['age']}, {details['diagnosis']}. "
                     f"Admitted to {department} by {g.user['full_name']}.")
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         # Another user filled the bed at the same moment (unique index on admitted beds).
         db.rollback()
         return jsonify(error=f"Bed {bed_id} is already occupied."), 409
 
-    return jsonify(patient=dict(fetch_patient(cursor.lastrowid))), 201
+    return jsonify(patient=dict(fetch_patient(patient_id))), 201
 
 
 # --- UPDATE ------------------------------------------------------------------
@@ -256,9 +259,9 @@ def update_patient(patient_id):
     details = clean_details(request.get_json(silent=True) or {}, patient["department"])
     db = get_db()
     db.execute(
-        """UPDATE patients SET full_name = ?, age = ?, gender = ?, diagnosis = ?,
-                               attending_doctor_id = ?
-           WHERE id = ?""",
+        """UPDATE patients SET full_name = %s, age = %s, gender = %s, diagnosis = %s,
+                               attending_doctor_id = %s
+           WHERE id = %s""",
         (details["full_name"], details["age"], details["gender"], details["diagnosis"],
          details["attending_doctor_id"], patient_id),
     )
@@ -283,17 +286,17 @@ def transfer_patient(patient_id):
     db = get_db()
     try:
         # Both changes are saved together, or neither is.
-        db.execute("UPDATE patients SET bed_id = ? WHERE id = ?", (to_bed, patient_id))
+        db.execute("UPDATE patients SET bed_id = %s WHERE id = %s", (to_bed, patient_id))
         db.execute(
             """INSERT INTO transfers (patient_id, from_bed_id, to_bed_id, transferred_by)
-               VALUES (?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s)""",
             (patient_id, patient["bed_id"], to_bed, g.user["id"]),
         )
         notify_ward(db, patient, "transfer",
                     f"Bed transfer: {patient['full_name']} ({patient['bed_id']} to {to_bed})",
                     f"Moved by {g.user['full_name']}.")
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         db.rollback()
         return jsonify(error=f"Bed {to_bed} is already occupied."), 409
 
@@ -311,11 +314,11 @@ def discharge_patient(patient_id):
 
     db = get_db()
     db.execute(
-        """UPDATE patients
+        f"""UPDATE patients
            SET status = 'Discharged',
-               discharged_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-               discharged_by = ?
-           WHERE id = ?""",
+               discharged_at = {NOW_SQL},
+               discharged_by = %s
+           WHERE id = %s""",
         (g.user["id"], patient_id),
     )
     notify_ward(db, patient, "discharge", f"Discharged: {patient['full_name']} ({patient['bed_id']})",
@@ -341,7 +344,7 @@ def ward_capacity(db, department):
            FROM departments d
            LEFT JOIN beds b ON b.department = d.name AND b.is_active = 1
            LEFT JOIN patients p ON p.bed_id = b.id AND p.status = 'Admitted'
-           WHERE d.name = ?
+           WHERE d.name = %s
            GROUP BY d.name""",
         (department,),
     ).fetchone()
@@ -376,8 +379,9 @@ def set_bed_count(department):
         return jsonify(error=f"Bed count must be between 0 and {MAX_BEDS_PER_WARD}."), 400
 
     db = get_db()
-    db.execute("BEGIN IMMEDIATE")  # No admission can slip in while beds are being removed.
     try:
+        # No admission or transfer can slip in while beds are being removed (reading is still allowed).
+        db.execute("LOCK TABLE beds IN EXCLUSIVE MODE")
         ward = ward_capacity(db, department)
         change = count - ward["beds"]
 
@@ -390,32 +394,32 @@ def set_bed_count(department):
                 ), 409
             free = db.execute(
                 """SELECT b.id FROM beds b
-                   WHERE b.department = ? AND b.is_active = 1
+                   WHERE b.department = %s AND b.is_active = 1
                      AND NOT EXISTS (SELECT 1 FROM patients p
                                      WHERE p.bed_id = b.id AND p.status = 'Admitted')
-                   ORDER BY b.id DESC LIMIT ?""",
+                   ORDER BY b.id DESC LIMIT %s""",
                 (department, -change),
             ).fetchall()
-            db.executemany("UPDATE beds SET is_active = 0 WHERE id = ?",
-                           [(row["id"],) for row in free])
+            db.execute("UPDATE beds SET is_active = 0 WHERE id = ANY(%s::text[])",
+                       ([row["id"] for row in free],))
 
         elif change > 0:
             removed = db.execute(
-                "SELECT id FROM beds WHERE department = ? AND is_active = 0 ORDER BY id LIMIT ?",
+                "SELECT id FROM beds WHERE department = %s AND is_active = 0 ORDER BY id LIMIT %s",
                 (department, change),
             ).fetchall()
-            db.executemany("UPDATE beds SET is_active = 1 WHERE id = ?",
-                           [(row["id"],) for row in removed])
+            db.execute("UPDATE beds SET is_active = 1 WHERE id = ANY(%s::text[])",
+                       ([row["id"] for row in removed],))
             prefix = ward["bed_prefix"]
             numbers = [int(row["id"][len(prefix):]) for row in db.execute(
-                "SELECT id FROM beds WHERE department = ?", (department,))
+                "SELECT id FROM beds WHERE department = %s", (department,))
                 if row["id"][len(prefix):].isdigit()]
             next_number = max(numbers, default=0) + 1
             for _ in range(change - len(removed)):
                 if next_number > MAX_BEDS_PER_WARD:
                     db.rollback()
                     return jsonify(error=f"No more bed numbers are available in {department}."), 409
-                db.execute("INSERT INTO beds (id, department) VALUES (?, ?)",
+                db.execute("INSERT INTO beds (id, department) VALUES (%s, %s)",
                            (f"{prefix}{next_number:02d}", department))
                 next_number += 1
 

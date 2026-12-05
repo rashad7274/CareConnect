@@ -1,7 +1,8 @@
 """CareConnect Flask application.
 
 Run:
-    python seed.py      (first time only - creates the database)
+    set the DATABASE_URL environment variable to your Supabase connection string
+    python seed.py      (first time only - creates the tables, or run supabase/setup.sql)
     python app.py       then open http://localhost:5000
 """
 
@@ -20,13 +21,13 @@ import notifications
 import patients
 import users
 import vitals
-from db import DATABASE_PATH, close_db, get_db, upgrade_schema
+from db import close_db, database_url, get_db
 
 
 def create_app(config=None):
     app = Flask(__name__, static_folder="static", static_url_path="")
     app.config.update(
-        DATABASE=DATABASE_PATH,
+        DB_SCHEMA=None,  # None = the default (public) schema
         # Set CARECONNECT_SECRET_KEY in the environment for any shared deployment.
         SECRET_KEY=os.environ.get("CARECONNECT_SECRET_KEY", "dev-only-change-me"),
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=15),
@@ -36,8 +37,9 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if not app.config.get("DATABASE_URL"):
+        app.config["DATABASE_URL"] = database_url()  # stops with a clear message if unset
 
-    upgrade_schema(app.config["DATABASE"])
     app.teardown_appcontext(close_db)
     app.register_blueprint(auth.bp)
     app.register_blueprint(users.bp)
@@ -60,7 +62,7 @@ def create_app(config=None):
     def unexpected_error(error):
         # Undo any half-finished change, log the details, and show a safe message.
         db = g.get("db")
-        if db is not None:
+        if db is not None and not db.closed:
             db.rollback()
         app.logger.exception("Unexpected error on %s %s", request.method, request.path)
         if request.path.startswith("/api/"):
@@ -88,6 +90,4 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    if not DATABASE_PATH.exists():
-        raise SystemExit("Database not found. Run 'python seed.py' first.")
     app.run(debug=True)

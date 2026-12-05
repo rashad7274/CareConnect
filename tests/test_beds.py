@@ -3,11 +3,9 @@
 Run from the project folder:  python -m unittest discover tests -v
 """
 
-import sqlite3
 import unittest
 
 from base import CareConnectTestCase
-from db import upgrade_schema
 
 
 class BedCapacityTestCase(CareConnectTestCase):
@@ -83,26 +81,6 @@ class BedCapacityTestCase(CareConnectTestCase):
         self.login("nurse.sadia")
         self.assertEqual(self.get("/beds.html").status_code, 302)
         self.assertNotIn("beds.html", self.client.get("/api/me").get_json()["pages"])
-
-    def test_upgrade_adds_column_to_old_database(self):
-        conn = sqlite3.connect(self.db_path)
-        conn.executescript("""
-            PRAGMA foreign_keys = OFF;
-            CREATE TABLE beds_old (id TEXT PRIMARY KEY, department TEXT NOT NULL);
-            INSERT INTO beds_old SELECT id, department FROM beds;
-            DROP TABLE beds;
-            ALTER TABLE beds_old RENAME TO beds;
-        """)
-        conn.close()
-        upgrade_schema(self.db_path)
-        upgrade_schema(self.db_path)  # safe to run twice
-        conn = sqlite3.connect(self.db_path)
-        columns = [row[1] for row in conn.execute("PRAGMA table_info(beds)")]
-        active = conn.execute("SELECT COUNT(*) FROM beds WHERE is_active = 1").fetchone()[0]
-        total = conn.execute("SELECT COUNT(*) FROM beds").fetchone()[0]
-        conn.close()
-        self.assertIn("is_active", columns)
-        self.assertEqual(active, total)
 
 
 if __name__ == "__main__":

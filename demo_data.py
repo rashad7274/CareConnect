@@ -399,36 +399,36 @@ def add_demo_data(conn, user_ids, base_patient_ids, password):
     for username, full_name, role, department, active in DEMO_USERS:
         cursor = conn.execute(
             """INSERT INTO users (username, password_hash, full_name, role, department, is_active)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
             (username, generate_password_hash(password), full_name, role, department, int(active)),
         )
-        users[username] = cursor.lastrowid
+        users[username] = cursor.fetchone()["id"]
 
     patients = dict(base_patient_ids)  # base patients keyed by bed
     for key, name, age, gender, diagnosis, dept, bed, doctor, admitted_h, by in DEMO_PATIENTS:
         cursor = conn.execute(
             """INSERT INTO patients (full_name, age, gender, diagnosis, department, bed_id,
                                      attending_doctor_id, admitted_at, admitted_by)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (name, age, gender, diagnosis, dept, bed, users[doctor], ago(admitted_h), users[by]),
         )
-        patients[key] = cursor.lastrowid
+        patients[key] = cursor.fetchone()["id"]
 
     for key, name, age, gender, diagnosis, dept, bed, doctor, admitted_h, discharged_h, by in DEMO_DISCHARGED:
         cursor = conn.execute(
             """INSERT INTO patients (full_name, age, gender, diagnosis, department, bed_id,
                                      attending_doctor_id, admitted_at, admitted_by,
                                      status, discharged_at, discharged_by)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Discharged', ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'Discharged', %s, %s) RETURNING id""",
             (name, age, gender, diagnosis, dept, bed, users[doctor], ago(admitted_h), users[by],
              ago(discharged_h), users[by]),
         )
-        patients[key] = cursor.lastrowid
+        patients[key] = cursor.fetchone()["id"]
 
     for key, from_bed, to_bed, hours, by in DEMO_TRANSFERS:
         conn.execute(
             """INSERT INTO transfers (patient_id, from_bed_id, to_bed_id, transferred_by, transferred_at)
-               VALUES (?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s)""",
             (patients[key], from_bed, to_bed, users[by], ago(hours)),
         )
 
@@ -438,16 +438,16 @@ def add_demo_data(conn, user_ids, base_patient_ids, password):
         cursor = conn.execute(
             """INSERT INTO vitals (patient_id, temperature, pulse, systolic, diastolic, spo2,
                                    resp_rate, ews, recorded_by, recorded_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (patients[patient_key], temp, pulse, systolic, diastolic, spo2, resp,
              calculate_ews(temp, pulse, systolic, spo2, resp), users[nurse], ago(hours)),
         )
         if vital_key:
-            vital_ids[vital_key] = cursor.lastrowid
+            vital_ids[vital_key] = cursor.fetchone()["id"]
 
     for vital_key, doctor, hours in DEMO_ACKS:
         conn.execute(
-            "INSERT INTO alert_acks (vital_id, doctor_id, acknowledged_at) VALUES (?, ?, ?)",
+            "INSERT INTO alert_acks (vital_id, doctor_id, acknowledged_at) VALUES (%s, %s, %s)",
             (vital_ids[vital_key], users[doctor], ago(hours)),
         )
 
@@ -457,10 +457,10 @@ def add_demo_data(conn, user_ids, base_patient_ids, password):
         cursor = conn.execute(
             """INSERT INTO soap_notes (patient_id, author_id, subjective, objective, assessment, plan,
                                        status, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, 'Draft', ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s, %s, 'Draft', %s, %s) RETURNING id""",
             (patients[patient_key], users[author], s, o, a, p, updated, updated),
         )
-        note_id = cursor.lastrowid
+        note_id = cursor.fetchone()["id"]
         for step in history:
             if step[0] == "submit":
                 status, updated, submitted = "Submitted", ago(step[1]), ago(step[1])
@@ -468,19 +468,19 @@ def add_demo_data(conn, user_ids, base_patient_ids, password):
                 s, o, a, p = SOAP[step[1]]
                 status, updated = "Draft", ago(step[2])
                 conn.execute(
-                    "UPDATE soap_notes SET subjective = ?, objective = ?, assessment = ?, plan = ? WHERE id = ?",
+                    "UPDATE soap_notes SET subjective = %s, objective = %s, assessment = %s, plan = %s WHERE id = %s",
                     (s, o, a, p, note_id),
                 )
             else:
                 _, reviewer, decision, comment, hours = step
                 conn.execute(
                     """INSERT INTO note_reviews (note_id, reviewer_id, decision, comment, reviewed_at)
-                       VALUES (?, ?, ?, ?, ?)""",
+                       VALUES (%s, %s, %s, %s, %s)""",
                     (note_id, users[reviewer], decision, comment, ago(hours)),
                 )
                 status, updated = decision, ago(hours)
         conn.execute(
-            "UPDATE soap_notes SET status = ?, updated_at = ?, submitted_at = ? WHERE id = ?",
+            "UPDATE soap_notes SET status = %s, updated_at = %s, submitted_at = %s WHERE id = %s",
             (status, updated, submitted, note_id),
         )
 
@@ -493,7 +493,7 @@ def add_demo_data(conn, user_ids, base_patient_ids, password):
         snapshot = build_snapshot(department, moment, db=conn)
         conn.execute(
             """INSERT INTO handovers (department, shift, created_by, created_at, snapshot_json)
-               VALUES (?, ?, ?, ?, ?)""",
+               VALUES (%s, %s, %s, %s, %s)""",
             (department, shift, users[nurse], snapshot["generated_at"], json.dumps(snapshot)),
         )
 

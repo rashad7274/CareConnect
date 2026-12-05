@@ -49,8 +49,8 @@ def build_snapshot(department, now, db=None):
         """SELECT p.id, p.full_name, p.age, p.gender, p.diagnosis, p.bed_id, p.admitted_at,
                   d.full_name AS attending_doctor
            FROM patients p JOIN users d ON d.id = p.attending_doctor_id
-           WHERE p.department = ? AND p.admitted_at <= ?
-             AND (p.discharged_at IS NULL OR p.discharged_at > ?)
+           WHERE p.department = %s AND p.admitted_at <= %s
+             AND (p.discharged_at IS NULL OR p.discharged_at > %s)
            ORDER BY p.bed_id""",
         (department, at, at),
     ).fetchall()
@@ -63,17 +63,17 @@ def build_snapshot(department, now, db=None):
                       ack.acknowledged_at, ad.full_name AS acknowledged_by
                FROM vitals v
                JOIN users u ON u.id = v.recorded_by
-               LEFT JOIN alert_acks ack ON ack.vital_id = v.id AND ack.acknowledged_at <= :at
+               LEFT JOIN alert_acks ack ON ack.vital_id = v.id AND ack.acknowledged_at <= %(at)s
                LEFT JOIN users ad ON ad.id = ack.doctor_id
-               WHERE v.patient_id = :patient AND v.recorded_at <= :at
+               WHERE v.patient_id = %(patient)s AND v.recorded_at <= %(at)s
                ORDER BY v.recorded_at DESC, v.id DESC LIMIT 1""",
             {"patient": p["id"], "at": at},
         ).fetchone()
 
         open_alerts = db.execute(
             """SELECT COUNT(*) FROM vitals v
-               LEFT JOIN alert_acks a ON a.vital_id = v.id AND a.acknowledged_at <= :at
-               WHERE v.patient_id = :patient AND v.ews >= :high AND v.recorded_at <= :at
+               LEFT JOIN alert_acks a ON a.vital_id = v.id AND a.acknowledged_at <= %(at)s
+               WHERE v.patient_id = %(patient)s AND v.ews >= %(high)s AND v.recorded_at <= %(at)s
                  AND a.id IS NULL""",
             {"patient": p["id"], "high": HIGH_RISK, "at": at},
         ).fetchone()[0]
@@ -85,7 +85,7 @@ def build_snapshot(department, now, db=None):
                JOIN users a ON a.id = n.author_id
                JOIN note_reviews r ON r.note_id = n.id AND r.decision = 'Approved'
                JOIN users ru ON ru.id = r.reviewer_id
-               WHERE n.patient_id = :patient AND n.status = 'Approved' AND r.reviewed_at <= :at
+               WHERE n.patient_id = %(patient)s AND n.status = 'Approved' AND r.reviewed_at <= %(at)s
                ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 1""",
             {"patient": p["id"], "at": at},
         ).fetchone()
@@ -93,10 +93,10 @@ def build_snapshot(department, now, db=None):
         # Submitted by then and not yet decided by then.
         pending = db.execute(
             """SELECT COUNT(*) FROM soap_notes n
-               WHERE n.patient_id = :patient AND n.submitted_at <= :at
+               WHERE n.patient_id = %(patient)s AND n.submitted_at <= %(at)s
                  AND n.status IN ('Submitted', 'Approved', 'Returned')
                  AND NOT EXISTS (SELECT 1 FROM note_reviews r WHERE r.note_id = n.id
-                                 AND r.reviewed_at >= n.submitted_at AND r.reviewed_at <= :at)""",
+                                 AND r.reviewed_at >= n.submitted_at AND r.reviewed_at <= %(at)s)""",
             {"patient": p["id"], "at": at},
         ).fetchone()[0]
 
@@ -183,11 +183,12 @@ def create_handover():
     db = get_db()
     cursor = db.execute(
         """INSERT INTO handovers (department, shift, created_by, created_at, snapshot_json)
-           VALUES (?, ?, ?, ?, ?)""",
+           VALUES (%s, %s, %s, %s, %s) RETURNING id""",
         (department, shift, g.user["id"], snapshot["generated_at"], json.dumps(snapshot)),
     )
+    handover_id = cursor.fetchone()["id"]
     db.commit()
-    row = db.execute(HANDOVER_SELECT + " WHERE h.id = ?", (cursor.lastrowid,)).fetchone()
+    row = db.execute(HANDOVER_SELECT + " WHERE h.id = %s", (handover_id,)).fetchone()
     return jsonify(handover=to_json(row)), 201
 
 
@@ -199,7 +200,7 @@ def list_handovers():
     if not is_clinical(department):
         return jsonify(error="Unknown department."), 400
     rows = get_db().execute(
-        HANDOVER_SELECT + " WHERE h.department = ? ORDER BY h.created_at DESC, h.id DESC LIMIT 100",
+        HANDOVER_SELECT + " WHERE h.department = %s ORDER BY h.created_at DESC, h.id DESC LIMIT 100",
         (department,),
     ).fetchall()
     return jsonify(handovers=[to_json(row, with_snapshot=False) for row in rows])
@@ -208,7 +209,7 @@ def list_handovers():
 @bp.get("/api/handovers/<int:handover_id>")
 @role_required(*HANDOVER_ROLES)
 def get_handover(handover_id):
-    row = get_db().execute(HANDOVER_SELECT + " WHERE h.id = ?", (handover_id,)).fetchone()
+    row = get_db().execute(HANDOVER_SELECT + " WHERE h.id = %s", (handover_id,)).fetchone()
     if row is None:
         return jsonify(error="Handover not found."), 404
     return jsonify(handover=to_json(row))

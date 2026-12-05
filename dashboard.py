@@ -11,8 +11,7 @@ can never collide (old bug B7). Doctor only; a doctor sees and acknowledges
 alerts for their own department only.
 """
 
-import sqlite3
-
+import psycopg
 from flask import Blueprint, g, jsonify, request
 
 from auth import login_required, role_required
@@ -31,8 +30,8 @@ ALERT_SELECT = """
     JOIN patients p ON p.id = v.patient_id
     JOIN users u ON u.id = v.recorded_by
     LEFT JOIN alert_acks a ON a.vital_id = v.id
-    WHERE v.ews >= :high AND a.id IS NULL
-      AND p.status = 'Admitted' AND p.department = :department
+    WHERE v.ews >= %(high)s AND a.id IS NULL
+      AND p.status = 'Admitted' AND p.department = %(department)s
     ORDER BY v.recorded_at DESC, v.id DESC
 """
 
@@ -54,7 +53,7 @@ def ward_patients(department):
            LEFT JOIN vitals v ON v.id = (
                SELECT id FROM vitals WHERE patient_id = p.id
                ORDER BY recorded_at DESC, id DESC LIMIT 1)
-           WHERE p.status = 'Admitted' AND p.department = ?
+           WHERE p.status = 'Admitted' AND p.department = %s
            ORDER BY p.bed_id""",
         (department,),
     ).fetchall()
@@ -107,8 +106,8 @@ def reviewable_count():
         """SELECT COUNT(*) FROM soap_notes n
            JOIN patients p ON p.id = n.patient_id
            JOIN users a ON a.id = n.author_id
-           WHERE n.status = 'Submitted' AND n.author_id != :me
-             AND a.department = :department AND p.department = :department""",
+           WHERE n.status = 'Submitted' AND n.author_id != %(me)s
+             AND a.department = %(department)s AND p.department = %(department)s""",
         {"me": g.user["id"], "department": department},
     ).fetchone()[0]
 
@@ -139,7 +138,7 @@ def acknowledge(vital_id):
     db = get_db()
     vital = db.execute(
         """SELECT v.id, v.ews, v.recorded_by, p.id AS patient_id, p.full_name, p.bed_id, p.department
-           FROM vitals v JOIN patients p ON p.id = v.patient_id WHERE v.id = ?""",
+           FROM vitals v JOIN patients p ON p.id = v.patient_id WHERE v.id = %s""",
         (vital_id,),
     ).fetchone()
     if vital is None:
@@ -150,18 +149,18 @@ def acknowledge(vital_id):
         return jsonify(error="This reading is not a critical alert."), 400
 
     try:
-        db.execute("INSERT INTO alert_acks (vital_id, doctor_id) VALUES (?, ?)", (vital_id, g.user["id"]))
+        db.execute("INSERT INTO alert_acks (vital_id, doctor_id) VALUES (%s, %s)", (vital_id, g.user["id"]))
         notify(db, [vital["recorded_by"]], "alert-ack",
                f"Alert acknowledged: {vital['full_name']} ({vital['bed_id']})",
                f"{g.user['full_name']} acknowledged the EWS {vital['ews']} reading you recorded.",
                f"vitals.html?patient={vital['patient_id']}")
         db.commit()
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         # Already acknowledged, possibly by another doctor a moment ago (vital_id is UNIQUE).
         db.rollback()
         previous = db.execute(
             """SELECT u.full_name, a.acknowledged_at FROM alert_acks a
-               JOIN users u ON u.id = a.doctor_id WHERE a.vital_id = ?""",
+               JOIN users u ON u.id = a.doctor_id WHERE a.vital_id = %s""",
             (vital_id,),
         ).fetchone()
         return jsonify(error=f"Already acknowledged by {previous['full_name']}.",
@@ -170,7 +169,7 @@ def acknowledge(vital_id):
 
     ack = db.execute(
         """SELECT a.vital_id, a.acknowledged_at, u.full_name AS acknowledged_by
-           FROM alert_acks a JOIN users u ON u.id = a.doctor_id WHERE a.vital_id = ?""",
+           FROM alert_acks a JOIN users u ON u.id = a.doctor_id WHERE a.vital_id = %s""",
         (vital_id,),
     ).fetchone()
     return jsonify(ack=dict(ack)), 201

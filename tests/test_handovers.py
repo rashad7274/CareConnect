@@ -91,7 +91,7 @@ class HandoverTestCase(CareConnectTestCase):
     def test_stale_vital_marked(self):
         old = (datetime.now(timezone.utc) - timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
         conn = self.db()
-        conn.execute("UPDATE vitals SET recorded_at = ? WHERE patient_id = ?", (old, self.beds["B06"]))
+        conn.execute("UPDATE vitals SET recorded_at = %s WHERE patient_id = %s", (old, self.beds["B06"]))
         conn.commit()
         conn.close()
         b06 = self.row(self.snapshot(), "B06")

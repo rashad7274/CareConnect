@@ -24,7 +24,7 @@ class UserManagementTestCase(CareConnectTestCase):
 
     def user_id(self, username):
         conn = self.db()
-        row = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+        row = conn.execute("SELECT id FROM users WHERE username = %s", (username,)).fetchone()
         conn.close()
         return row["id"]
 
@@ -209,39 +209,6 @@ class UserManagementTestCase(CareConnectTestCase):
     def test_status_missing_user(self):
         response = self.client.patch("/api/users/999/status", json={"is_active": False})
         self.assertEqual(response.status_code, 404)
-
-
-class RankMigrationTestCase(CareConnectTestCase):
-    def test_upgrade_removes_rank_and_keeps_users(self):
-        import sqlite3
-        from db import upgrade_schema
-        conn = sqlite3.connect(self.db_path)
-        before = conn.execute("SELECT id, username FROM users ORDER BY id").fetchall()
-        conn.executescript("""
-            PRAGMA foreign_keys = OFF;
-            CREATE TABLE users_old (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL, full_name TEXT NOT NULL, role TEXT NOT NULL,
-                rank INTEGER, department TEXT NOT NULL REFERENCES departments(name),
-                is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
-                CHECK ((role = 'Doctor' AND rank IS NOT NULL) OR (role <> 'Doctor' AND rank IS NULL)));
-            INSERT INTO users_old SELECT id, username, password_hash, full_name, role,
-                CASE role WHEN 'Doctor' THEN 5 END, department, is_active, created_at FROM users;
-            DROP TABLE users;
-            ALTER TABLE users_old RENAME TO users;
-        """)
-        conn.close()
-        upgrade_schema(self.db_path)
-        upgrade_schema(self.db_path)  # safe to run twice
-        conn = sqlite3.connect(self.db_path)
-        columns = [row[1] for row in conn.execute("PRAGMA table_info(users)")]
-        after = conn.execute("SELECT id, username FROM users ORDER BY id").fetchall()
-        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
-        conn.close()
-        self.assertNotIn("rank", columns)
-        self.assertEqual(after, before)
-        self.assertEqual(problems, [])
-        self.assertEqual(self.login("dr.anwar").status_code, 200)
 
 
 if __name__ == "__main__":

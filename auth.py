@@ -78,7 +78,7 @@ def load_session_user():
         return
 
     row = get_db().execute(
-        "SELECT * FROM users WHERE id = ? AND is_active = 1", (user_id,)
+        "SELECT * FROM users WHERE id = %s AND is_active = 1", (user_id,)
     ).fetchone()
     if row is None:
         # Account was deactivated or removed while logged in.
@@ -161,7 +161,7 @@ def login():
         return jsonify(error="Please enter your username and password."), 400
 
     row = get_db().execute(
-        "SELECT * FROM users WHERE username = ?", (username,)
+        "SELECT * FROM users WHERE username = %s", (username,)
     ).fetchone()
 
     password_ok = check_password_hash(row["password_hash"] if row else _DUMMY_HASH, password)
