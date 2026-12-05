@@ -178,9 +178,11 @@ def create_handover():
     if department != g.user["department"]:
         return jsonify(error=f"View only: you can create handovers for {g.user['department']} only."), 403
 
-    now = datetime.now(timezone.utc).replace(microsecond=0)
-    snapshot = build_snapshot(department, now)
     db = get_db()
+    # The database's clock, because it also stamps vitals, notes and admissions.
+    now = db.execute("SELECT date_trunc('second', statement_timestamp())").fetchone()[0]
+    now = now.astimezone(timezone.utc)
+    snapshot = build_snapshot(department, now)
     cursor = db.execute(
         """INSERT INTO handovers (department, shift, created_by, created_at, snapshot_json)
            VALUES (%s, %s, %s, %s, %s) RETURNING id""",

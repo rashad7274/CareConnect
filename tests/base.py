@@ -9,6 +9,7 @@ working schema, so every test starts with fresh data.
 """
 
 import atexit
+import os
 import sys
 import time
 import unittest
@@ -16,6 +17,8 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+os.environ.setdefault("CARECONNECT_SECRET_KEY", "test-only")  # importing app needs one
 
 from psycopg import sql  # noqa: E402
 

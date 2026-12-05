@@ -240,6 +240,8 @@ def admit_patient():
 # --- UPDATE ------------------------------------------------------------------
 
 def admitted_patient_or_error(patient_id):
+    # Locked until the request ends: a second change to this patient waits, then sees the result.
+    get_db().execute("SELECT id FROM patients WHERE id = %s FOR NO KEY UPDATE", (patient_id,))
     patient = fetch_patient(patient_id)
     if patient is None:
         return None, (jsonify(error="Patient not found."), 404)

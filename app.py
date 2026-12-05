@@ -9,6 +9,7 @@ Run:
 import os
 from datetime import timedelta
 
+import psycopg
 from flask import Flask, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
@@ -36,8 +37,8 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
-    if not app.config.get("SECRET_KEY"):
-        raise RuntimeError("CARECONNECT_SECRET_KEY is not set. Put it in .env (see .env.example).")
+    if app.config.get("SECRET_KEY") in (None, "", "replace-with-a-long-random-text"):
+        raise RuntimeError("CARECONNECT_SECRET_KEY is not set. Put a long random text in .env (see .env.example).")
     if not app.config.get("DATABASE_URL"):
         app.config["DATABASE_URL"] = database_url()  # stops with a clear message if unset
 
@@ -58,6 +59,13 @@ def create_app(config=None):
         if not request.path.startswith("/api/"):
             return error
         return jsonify(error=error.description), error.code
+
+    @app.errorhandler(psycopg.DataError)
+    def bad_data(error):
+        message = "Some of the text or numbers sent cannot be saved. Please check them."
+        if request.path.startswith("/api/"):
+            return jsonify(error=message), 400
+        return message, 400
 
     @app.errorhandler(Exception)
     def unexpected_error(error):

@@ -98,7 +98,13 @@ def note_or_error(note_id):
     return note, None
 
 
+def lock_note(note_id):
+    """Locked until the request ends: a second change to this note waits, then sees the result."""
+    get_db().execute("SELECT id FROM soap_notes WHERE id = %s FOR UPDATE", (note_id,))
+
+
 def own_editable_note(note_id):
+    lock_note(note_id)
     note, error = note_or_error(note_id)
     if error:
         return None, error
@@ -268,6 +274,7 @@ def withdraw_note(note_id):
 @bp.delete("/api/notes/<int:note_id>")
 @role_required("Doctor")
 def delete_note(note_id):
+    lock_note(note_id)
     note, error = note_or_error(note_id)
     if error:
         return error

@@ -68,6 +68,25 @@ class ConcurrencyTestCase(CareConnectTestCase):
         self.assertEqual(results[0].status_code, 409)
         self.assertEqual(self.admitted_in("B12"), 0)
 
+    def test_transfer_waits_for_a_discharge(self):
+        client = self.admin_client()
+        reader = self.db()
+        patient = reader.execute("SELECT id FROM patients WHERE bed_id = 'B01'").fetchone()["id"]
+        results = []
+        thread = threading.Thread(target=lambda: results.append(
+            client.post(f"/api/patients/{patient}/transfer", json={"to_bed_id": "B12"})))
+        try:
+            with reader.transaction():  # a discharge that has not been saved yet
+                reader.execute("UPDATE patients SET status = 'Discharged' WHERE id = %s", (patient,))
+                thread.start()
+                thread.join(3)
+                self.assertTrue(thread.is_alive(), "the transfer did not wait for the discharge")
+        finally:
+            reader.close()
+            thread.join(60)
+        self.assertEqual(results[0].status_code, 409)
+        self.assertEqual(self.admitted_in("B12"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

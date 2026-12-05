@@ -66,6 +66,9 @@ def load_session_user():
     g.user = None
     g.session_expired = False
 
+    if request.endpoint == "static" and not request.path.endswith(".html"):
+        return  # CSS, scripts and images are public: no database query for them
+
     user_id = session.get("user_id")
     if user_id is None:
         return

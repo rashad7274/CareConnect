@@ -26,6 +26,7 @@ SCHEMA_PATH = BASE_DIR / "schema.sql"
 NOW_SQL = """to_char(timezone('UTC', statement_timestamp()), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')"""
 
 POOL_SIZE = 5
+TRANSACTION_POOLER_PORT = 6543
 
 _pools = {}
 _pools_lock = threading.Lock()
@@ -76,12 +77,15 @@ def database_url():
     return url
 
 
-# prepare_threshold=None: no server-side prepared statements, so any Supabase pooler works.
+# prepare_threshold=None: no server-side prepared statements (poolers may not keep them).
 CONNECT_OPTIONS = {"row_factory": row_factory, "prepare_threshold": None}
 
 
 def use_schema(conn, schema):
     """Point a connection at another schema (the tests use their own, never "public")."""
+    if conn.info.port == TRANSACTION_POOLER_PORT:
+        # There the setting is not kept between transactions, so queries could reach "public".
+        raise RuntimeError("Use the Supabase Session pooler (port 5432), not the Transaction pooler.")
     conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
     conn.commit()
 

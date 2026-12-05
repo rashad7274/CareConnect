@@ -15,13 +15,13 @@ All people and patients in the demo data are fictional.
 
 ## Set the connection string
 
-The app reads one environment variable, `DATABASE_URL`. In Supabase click **Connect** and copy the **Session pooler** string (port 5432). Put your database password in it (URL-encode characters such as `@ # / :`) and add `?sslmode=require`:
+The app needs two settings: `DATABASE_URL` and `CARECONNECT_SECRET_KEY` (a long random text that signs logins; make one with `python -c "import secrets; print(secrets.token_hex(32))"`). In Supabase click **Connect** and copy the **Session pooler** string (port 5432). Put your database password in it (URL-encode characters such as `@ # / :`) and add `?sslmode=require`:
 
 ```text
 postgresql://postgres.PROJECT_REF:PASSWORD@REGION_HOST.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
-Copy `.env.example` to `.env` in the project folder and put the string after `DATABASE_URL=`. Git ignores `.env`. A real environment variable with the same name takes priority over the file.
+Copy `.env.example` to `.env` in the project folder and fill in `DATABASE_URL=` and `CARECONNECT_SECRET_KEY=`. Git ignores `.env`. A real environment variable with the same name takes priority over the file.
 
 The Supabase project URL and API keys are not needed. Never commit the connection string.
 
